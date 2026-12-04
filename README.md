@@ -21,12 +21,14 @@ sit on the panel: each one's name, value and a bar. Along the top the slot, wher
 
 ## Install
 
-1. Get the way back ready: M-VAVE's stock firmware (FM-1 V15, "PC Firmware" at m-vave.com) or the
-   [FM-1 Firmware Hub](https://thefirmwarehub.com)'s *Return to official V15*.
-2. Get `kalk.fwsc` from this repository's Actions run ("packages" artifact) or its Releases.
-3. Connect the FM-1 by USB and install it with any FM-1 web installer that takes a file (the Hub's, Felucca's), or:
-   `python3 tools/fm1_install.py kalk.fwsc`
-4. If it does not start: hold **OCT-** while switching on (USB rescue), and install another firmware.
+**The easy way:** download `kalk-X.Y-installer.html` (from the Releases, or ask), open it in **Chrome or Edge** on a
+computer, connect the FM-1 by USB, press **Install** and allow MIDI. The firmware is inside the page; nothing else
+to get. (It's Felucca's web installer code, trimmed for KALK; `tools/make_installer.py` makes it.)
+
+From a terminal instead: `pip install mido python-rtmidi`, then `python3 tools/fm1_install.py kalk-X.Y.fwsc`.
+
+If it does not start: hold **OCT-** while switching on (USB rescue), and install another firmware (Felucca's web
+installer, or M-VAVE's official V15 / the [FM-1 Firmware Hub](https://thefirmwarehub.com)'s *Return to official V15*).
 
 ## The panel
 

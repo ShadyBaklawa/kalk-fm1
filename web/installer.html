@@ -1,0 +1,112 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     KALK's one-file installer. The page and its update code (fm1pkg.js, fm1ota.js) come from Felucca's web installer,
+     Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments (github.com/hugelton/Felucca, GPL-3.0);
+     trimmed for KALK. tools/make_installer.py puts the package inside it, so the page works opened from a file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install KALK</title>
+<style>
+  :root { --bg: #0d0f0a; --fg: #e8f5c8; --acc: #b6e33a; --dim: #8a9478; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 48px 16px; }
+  h1 { font-size: 28px; font-weight: 700; margin: 0 0 4px; color: var(--acc); letter-spacing: .04em; }
+  .ver { color: var(--dim); margin: 0 0 24px; }
+  ol { padding-left: 20px; margin: 0 0 20px; }
+  li { margin-bottom: 6px; }
+  button { font: inherit; font-weight: 600; background: var(--acc); color: #10140a; border: 0; border-radius: 6px;
+           padding: 12px 32px; cursor: pointer; font-size: 18px; }
+  button:disabled { opacity: .3; cursor: default; }
+  #status { margin-top: 16px; min-height: 1.6em; font-weight: 600; }
+  .small { color: var(--dim); font-size: 13px; }
+  progress { width: 100%; height: 8px; margin-top: 16px; accent-color: var(--acc); }
+  details { margin-top: 24px; } summary { cursor: pointer; color: var(--dim); font-size: 13px; }
+  pre { color: var(--dim); font-size: 12px; white-space: pre-wrap; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>KALK</h1>
+  <p class="ver" id="ver"></p>
+  <ol>
+    <li>Open this page in <b>Chrome or Edge</b> on a computer.</li>
+    <li>Connect the FM-1 by USB (a data cable) and switch it on. Close other apps that use MIDI (editors, a DAW).</li>
+    <li>Press <b>Install</b> and allow MIDI when the browser asks.</li>
+    <li>Don't unplug it or close the page until it says <b>Done</b> (about a minute or two).</li>
+  </ol>
+  <p><button id="go" disabled>Install</button></p>
+  <progress id="bar" max="100" value="0"></progress>
+  <p id="status"></p>
+  <p class="small">If the FM-1 doesn't start afterwards: hold <b>OCT−</b> while switching it on (USB rescue) and install
+    another firmware (Felucca, or M-VAVE's official V15) from its installer. Use at your own risk: GPL-3.0, no warranty.</p>
+  <details><summary>Details</summary><pre id="log"></pre></details>
+  <p class="small">KALK: <a href="https://github.com/ShadyBaklawa/kalk-fm1" target="_blank" rel="noopener">github.com/ShadyBaklawa/kalk-fm1</a>
+    (GPL-3.0). Update code from Felucca's installer by Leo Kuroshita (@kurogedelic), Hügelton Instruments
+    (<a href="https://github.com/hugelton/Felucca" target="_blank" rel="noopener">github.com/hugelton/Felucca</a>, GPL-3.0).
+    The package holds three JieLi AC79 SDK files (Apache-2.0). M-VAVE and FM-1 are trademarks of their owners.</p>
+</main>
+<script type="module">
+/*LIB*/
+const $ = (id) => document.getElementById(id);
+const meta = /*META*/;
+const TEXT = {
+  start: "Starting", verify: "Checking", loader: "Switching to update mode", write: "Writing",
+  reboot: "Restarting", done: "Done. KALK is on your FM-1.", stopped: "Stopped. Replug the USB cable and press Install again.",
+  error: "Error: ", nomidi: "This browser can't do it. Open the page in Chrome or Edge on a computer.",
+  denied: "MIDI access wasn't allowed. Allow MIDI for this page (the icon in the address bar) and press Install again.",
+  notfound: "FM-1 not found. Check the USB cable (a data cable), close other apps that use MIDI, and press Install again.",
+  model: "The connected device is not an FM-1.",
+  lost: "The USB connection was lost. Replug it and press Install again (it carries on where it stopped).",
+  noloader: "The FM-1 in update mode was not found. Replug the USB cable and press Install again.",
+  noreturn: "The FM-1 did not come back. Switch it off and on.",
+  mismatch: "Written, but the FM-1 reports another firmware: ",
+  badpkg: "The firmware inside this page is damaged. Download the page again.",
+  leave: "Writing. Don't close the page.",
+};
+const say = (k, arg = "") => { $("status").textContent = (TEXT[k] ?? k) + arg; };
+const log = (s) => { $("log").textContent += s + "\n"; };
+$("ver").textContent = `${meta.version} · ${meta.product}`;
+let image = null, writing = false;
+window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = TEXT.leave; } });
+(async () => {
+  if (!navigator.requestMIDIAccess) { say("nomidi"); return; }
+  try {
+    const pkg = new Uint8Array(await (await fetch(meta.pkg)).arrayBuffer());
+    if (productOf(pkg) !== meta.product || (await sha256hex(pkg)) !== meta.sha256) { say("badpkg"); return; }
+    image = logicalImage(pkg);
+    $("go").disabled = false;
+    say(`Ready: KALK ${meta.version}`);
+  } catch (e) { say("error", e.message); }
+})();
+$("go").addEventListener("click", async () => {
+  if (writing || !image) return;
+  writing = true; $("go").disabled = true;
+  let midi;
+  try { midi = await navigator.requestMIDIAccess({ sysex: true }); }
+  catch (e) { say("denied"); writing = false; $("go").disabled = false; return; }
+  try {
+    const up = new Updater(midi, log);
+    const total = 74 + 1167;
+    const step = (k, a) => {
+      log(`${k} ${a ?? ""}`);
+      if (k === "verify") $("bar").value = (a / total) * 100;
+      if (k === "write") $("bar").value = ((74 + a) / total) * 100;
+      if (k === "done") $("bar").value = 100;
+      if (["start", "verify", "loader", "write", "reboot", "done"].includes(k)) say(k);
+    };
+    const ota = await up.find((id) => /^ota-/i.test(id.model));
+    if (ota) { ota.link.close(); say((await up.resume(image, step, meta.product)) ? "done" : "stopped"); }
+    else { await up.install(image, meta.product, step); }
+  } catch (e) {
+    if (e && e.code && TEXT[e.code]) say(e.code, e.detail || ""); else say("error", e && e.message);
+    log(String(e && e.stack || e));
+  }
+  writing = false; $("go").disabled = false;
+});
+</script>
+</body>
+</html>
