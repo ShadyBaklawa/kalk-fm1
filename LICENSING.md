@@ -20,7 +20,8 @@ complete source under the same licence too.
 
 | What | Licence | Where |
 | --- | --- | --- |
-| The sample banks in `firmware/src/kalk_samples.h`: recordings by Versilian Studios (Sam Gossner), trimmed, resampled and mu-law coded by `tools/gen_samples.py` | CC0 1.0 | `assets/samples-cc0/ATTRIBUTION.txt`, <https://github.com/sgossner/VCSL> |
+| The sample banks in `firmware/src/kalk_samples.h` (since 0.7): synthesised for KALK by `tools/gen_vogel.py`, mu-law coded by `tools/gen_samples.py`; no recordings | CC0 1.0 | `assets/samples-cc0/ATTRIBUTION.txt` |
+| Up to 0.6 only: some recordings by Versilian Studios (Sam Gossner), still listed as candidates in `tools/gen_vogel.py`, not in the firmware | CC0 1.0 | <https://github.com/sgossner/VCSL> |
 | Terminus font 8x16 (ter-u16n), rendered into `firmware/gen/felucca_font.h` | SIL OFL 1.1 | `assets/fonts/Terminus-LICENSE.txt` |
 | JieLi AC79 SDK: `uboot.boot`, `cfg_tool.bin`, `eq_cfg_hw.bin` are read from your SDK checkout at build time and placed in the package; no SDK files are in this tree | Apache-2.0 | <https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK> |
 
