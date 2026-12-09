@@ -8,6 +8,7 @@
  *                 F#5 NOW (the remix, while held)
  *   PLAY   start / stop          REC   XFX page: record the pad's motion; holding a lane key: clear that lane
  *   HOME / EDIT  the selected lane's sound    FX  effects    SEQ  sequence    ARP  remix    GLO  global
+ *   SEL + FX  every effect off, the pattern kept (again, while all still off: back as they were)
  *   SELECT the page   K1..K4 the four values   ALGORITHM the tempo   PRESETS the project slot
  *   SAVE   save to the slot (stopped)   SEL + SAVE   load it   ENV mute the lane   LFO solo the lane
  *          (an empty slot loads as the demo with that slot's own kit: CLASSIC, 909, DARK, RUMBLE, ...)
@@ -276,7 +277,7 @@ static const pref_t PG_FX[NPG_FX][4] = {
 static const char *const PG_FX_T[NPG_FX] = {"XFX", "XFX MOTION", "TORSION", "TOR CRUSH", "TOR FILTER", "TOR ANIM",
                                          "TOR MORE", "FILTER", "FOLLOW", "DELAY", "DELAY 2", "RESON", "TAPE LFO",
                                          "REVERB", "REVERB 2", "PULP", "PULP 2", "EQ", "OUT"};
-/* the groups: FX jumps from one's first page to the next one's, SEL + FX back */
+/* the groups: FX jumps from one's first page to the next one's (SELECT: every page) */
 #define NFXG 7u
 static const uint8_t FXG[NFXG + 1u] = {0, 2, 7, 9, 13, 15, 17, NPG_FX};
 static uint32_t fx_group(uint32_t pg) { uint32_t g = 0; while (g + 1u < NFXG && pg >= FXG[g + 1u]) g++; return g; }
@@ -578,6 +579,7 @@ static char msg[32];
 static uint32_t msg_until;
 static void say(const char *s) { put_s(msg, s); msg_until = fm1_ms + 1400u; }
 
+
 static uint8_t *lane_step(uint32_t l, uint32_t s) { return l < NMAIN ? &P.main[edit_pat][l][s] : &P.sec[l - NMAIN][s]; }
 static int gate_edit(void) { return section == SEC_RMX && page[SEC_RMX] % 3u == 2u; }
 static int anim_edit(void) { return section == SEC_FX && page[SEC_FX] % NPG_FX == PG_TOR_ANIM; }   /* TOR ANIM */
@@ -860,6 +862,26 @@ static uint8_t key_long[NKEY], key_off[NKEY];
 static int8_t last_val[NSEC] = {0, 0, 8};
 static uint8_t proj_dirty;
 
+/* SEL + FX: every effect off at once (each one's K4 amount to 0, the XFX motion off), the pattern kept. Pressed again
+ * while they are all still off: back as they were. (FILTER, EQ and OUT are the sound, not effects: they stay.) */
+static uint8_t fx_kept[6], fx_kept_ok;
+static uint8_t *const FX_AMT[6] = {&P.fx[FX_XMIX], &P.fx[FX_XAUTO], &P.tor[T_BLEND], &P.fx[FX_DSEND], &P.fx[FX_RSEND],
+                                   &P.fx2[F2_PLVL]};
+static void fx_all_off(void)
+{
+    uint32_t i, on = 0;
+    for (i = 0; i < 6u; i++) on |= *FX_AMT[i];
+    xy_rec = 0;
+    if (!on && fx_kept_ok) {
+        for (i = 0; i < 6u; i++) *FX_AMT[i] = fx_kept[i];
+        fx_kept_ok = 0; say("FX BACK");
+    } else {
+        for (i = 0; i < 6u; i++) { fx_kept[i] = *FX_AMT[i]; *FX_AMT[i] = 0; }
+        fx_kept_ok = on != 0; say("FX OFF");
+    }
+    proj_dirty = 1;
+}
+
 static void step_down(uint32_t s)
 {
     uint8_t *st = lane_step(sel_lane, s);
@@ -1106,13 +1128,12 @@ static void app_main(void)
             }
             if (b & (1u << BTN_EDIT)) section_button(SEC_VOICE, back);   /* EDIT: through the lane's pages */
             if (b & (1u << BTN_FX)) {
-                if (section == SEC_FX) {         /* FX again: the next group's first page (SEL: the one before) */
-                    uint32_t g = fx_group(page[SEC_FX] % NPG_FX);
-                    if (back) g = page[SEC_FX] % NPG_FX != FXG[g] ? g : (g + NFXG - 1u) % NFXG;
-                    else g = (g + 1u) % NFXG;
-                    page[SEC_FX] = FXG[g];
+                if (back) fx_all_off();         /* SEL + FX: every effect off (again: back as it was) */
+                else {
+                    if (section == SEC_FX)       /* FX again: the next group's first page */
+                        page[SEC_FX] = FXG[(fx_group(page[SEC_FX] % NPG_FX) + 1u) % NFXG];
+                    section = SEC_FX;
                 }
-                section = SEC_FX;
             }
             if (b & (1u << BTN_SEQ)) section_button(SEC_SEQ, back);
             if (b & (1u << BTN_ARP)) section_button(SEC_RMX, back);

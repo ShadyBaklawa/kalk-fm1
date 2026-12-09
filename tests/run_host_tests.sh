@@ -18,5 +18,6 @@ run "MIDI: notes play the voices, a clock sets tempo and phase, start / stop" sh
 run "the panel: steps, accent, values, stretch, chain, copy, mute, open hat, motion, save / clear / load" \
     sh tests/kalk_ui_check.sh
 run "kits: each empty slot its own kit, random kits (SEL + HOME) bounded, SEL + GLO back" sh tests/kalk_kit_check.sh
+run "SEL + FX: every effect off (the pattern kept, dry as never wet), again: back" sh tests/kalk_fxoff_check.sh
 [ "$fail" = 0 ] && echo "HOST TESTS PASSED" || echo "SOME HOST TESTS FAILED"
 exit "$fail"

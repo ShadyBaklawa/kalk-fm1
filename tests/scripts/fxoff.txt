@@ -1,0 +1,27 @@
+# SEL + FX (v0.9): every effect up (XFX FLANGE, TORSION, DELAY, REVERB, PULP), then SEL + FX: all off, the
+# pattern plays on dry; SEL + FX again: back as they were. tests/kalk_fxoff_check.sh measures it (with
+# fxoff_ref.txt, the same bars never wet); the v0.9 demo mp3 is this
+100 btn 12
+150 btn 2
+200 enc 2 11
+250 enc 5 127
+300 btn 2
+350 enc 5 70
+400 btn 2
+450 btn 2
+500 enc 5 90
+550 btn 2
+600 enc 5 70
+650 btn 2
+700 enc 5 80
+3800 shot
+7900 btndown 3
+7950 btn 2
+8000 btnup 3
+8100 shot
+15600 btndown 3
+15650 btn 2
+15700 btnup 3
+15800 shot
+21500 btn 12
+22000 end

@@ -74,7 +74,7 @@ installer, or M-VAVE's official V15: the [FM-1 Firmware Hub](https://thefirmware
 | **REC** | XFX pages: record your K2 / K3 moves (X / Y) over 4 bars; XFX MOTION > PLAY plays them back. SEL + REC: forget it. Holding a lane key: clear that lane. REMIX page: NOW on / off |
 | **HOME** | the selected lane's SOUND page. **SEL + HOME**: a random kit (see below); **SEL + GLO**: swap back to the kit before |
 | **EDIT** | the selected lane's pages: SOUND, FILTER, SHAPE, MOD, EXTRA, LANE (again: next; SEL + EDIT: back) |
-| **FX** | the effects. Again: the next group (XFX, TORSION, FILTER, DELAY, REVERB, PULP, MASTER); SEL + FX: back |
+| **FX** | the effects. Again: the next group (XFX, TORSION, FILTER, DELAY, REVERB, PULP, MASTER). **SEL + FX**: every effect off (each one's amount to 0, XFX motion off; the pattern, FILTER, EQ and OUT stay). Again, while they're all still off: back as they were |
 | **SEQ, ARP** | sequence, remix (again: next page; SEL + it: back). **GLO**: global, with the CPU meter |
 | **SELECT** | every page of the section, one by one. **K1-K4**: the four values along the bottom. **ALGORITHM**: tempo. **PRESETS**: the project slot (1-8) |
 | **SAVE** | save the project to the slot (stopped). **SEL + SAVE**: load it; an empty slot loads the demo with that slot's own kit |

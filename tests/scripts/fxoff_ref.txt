@@ -1,0 +1,19 @@
+# fxoff.txt with no effect turned up: the dry reference for tests/kalk_fxoff_check.sh
+100 btn 12
+150 btn 2
+300 btn 2
+400 btn 2
+450 btn 2
+550 btn 2
+650 btn 2
+3800 shot
+7900 btndown 3
+7950 btn 2
+8000 btnup 3
+8100 shot
+15600 btndown 3
+15650 btn 2
+15700 btnup 3
+15800 shot
+21500 btn 12
+22000 end
