@@ -296,7 +296,7 @@ def smk():
     ok(I.PORT_RE.search("SMK-37 Pro Midi") and I.PORT_RE.search("SMK-37 Pro-MCP 2") and I.PORT_RE.search("FM-1")
        and not I.PORT_RE.search("IAC Driver Bus 1"), "port names: SMK-37 Pro ports probed, FM-1 too, other gear not")
     ok(I.OWN_LOADER_RE.fullmatch("ota-SMK-37 Pro_900") and I.OWN_LOADER_RE.fullmatch("ota-SMK-37 Elite_900")
-       and not I.OWN_LOADER_RE.fullmatch("ota-SMK-37 Elite_016") and I.OWN_LOADER_RE.fullmatch("ota-FM-1_925")
+       and not I.OWN_LOADER_RE.fullmatch("ota-SMK-37 Elite_016") and I.OWN_LOADER_RE.fullmatch("ota-FM-1_925") and I.OWN_LOADER_RE.fullmatch("ota-FM-1_846")
        and not I.OWN_LOADER_RE.fullmatch("ota-SMK-37 Pro_016") and not I.OWN_LOADER_RE.fullmatch("ota-FM-1_015"),
        "own loader: ota-SMK-37 Pro_9XX / ota-FM-1_9XX, not the stock ones")
     ident = I.parse_identity(b"\xF0" + I.pack7(bytes([0, 0x59, 0x11, 0, 0, 0]) + b"SMK-37 Pro_016" + bytes(14)) + b"\xF7")

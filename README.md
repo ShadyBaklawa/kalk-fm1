@@ -206,8 +206,8 @@ SDK, as for every FM-1 firmware of this family:
 ```sh
 tools/get_toolchain.sh
 git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
-./build.sh                       # -> build/kalk.fwsc (identity FM-1_933)
-./build.sh --release 0.1         # -> build/kalk-0.1.fwsc (FM-1_933 too: a newer KALK updates in place)
+./build.sh                       # -> build/kalk.fwsc (identity FM-1_846)
+./build.sh --release 0.1         # -> build/kalk-0.1.fwsc (FM-1_846 too: a newer KALK updates in place)
 ```
 
 Or push to GitHub: `.github/workflows/release.yml` builds it with the Firmware Hub's attested workflow

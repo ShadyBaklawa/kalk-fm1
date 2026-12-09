@@ -28,8 +28,8 @@ def strip_module(src):
 def main(pkg, version, out):
     raw = Path(pkg).read_bytes()
     product = product_of(raw)
-    if not re.fullmatch(r"FM-1_9\d\d", product):
-        sys.exit(f"{pkg}: identity {product!r} is not a KALK package (FM-1_9xx)")
+    if not re.fullmatch(r"FM-1_\d{3,8}", product):
+        sys.exit(f"{pkg}: identity {product!r} is not an FM-1 package (FM-1_ and 3-8 digits)")
     if b"FELUCCA-LOADER-1" not in raw:
         sys.exit(f"{pkg}: no Felucca-family loader in it")
     lib = "\n".join(strip_module((WEB / f).read_text(encoding="utf-8")) for f in ("fm1pkg.js", "fm1ota.js"))
