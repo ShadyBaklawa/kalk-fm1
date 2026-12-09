@@ -93,6 +93,7 @@ static void proj_default(project_t *p)
     for (l = 0; l < NFX; l++) p->fx[l] = FX0[l];
     for (s = 0; s < NXY; s++) p->xy[s][0] = p->xy[s][1] = 255;
     for (a = 0; a < NVOICE; a++) for (l = 0; l < 4u; l++) p->vx[a][l] = VX_DEFAULT[a][l];
+    for (a = 0; a < NVOICE; a++) for (l = 0; l < 4u; l++) p->snd[a][l] = SND_DEFAULT[l];   /* (full sends, no CRUSH) */
     for (l = 0; l < NFX2; l++) p->fx2[l] = FX2_0[l];
     for (l = 0; l < NTOR; l++) p->tor[l] = TOR0[l];
     p->magic = PROJ_MAGIC;
@@ -169,7 +170,7 @@ static struct { uint8_t slot, ch, out, sync; uint32_t magic; } set;
 #define SET_MAGIC 0x4B53u
 
 /* ======================================================================== the parameters on the screen */
-enum { K_VP, K_FX, K_SQ, K_GL, K_SL, K_VX, K_F2, K_TOR, K_NONE };   /* (after 0.3: EXTRA pages, fx2[], TORSION; an empty knob) */          /* voice, effects, sequence, global, the selected second-window lane */
+enum { K_VP, K_FX, K_SQ, K_GL, K_SL, K_VX, K_F2, K_TOR, K_SN, K_NONE };   /* (after 0.3: EXTRA pages, fx2[], TORSION; an empty knob) */          /* voice, effects, sequence, global, the selected second-window lane */
 enum { SQ_LEN, SQ_START, SQ_SWING, SQ_HALF, SQ_TLEN, SQ_PLEN, SQ_MLEN, SQ_STRETCH, SQ_CHAIN, SQ_SLOT, SQ_CPAT, SQ_BPM,
        SQ_RMX, SQ_RFREQ, SQ_RSHIFT, SQ_RLANES, SQ_R2DEPTH, SQ_R2RATE, SQ_R2SHAPE, SQ_GMODE, SQ_GRATE, SQ_GDEPTH,
        SQ_GSMOOTH, NSQ };
@@ -297,13 +298,16 @@ static const pref_t PG_RMX[3][4] = {
 static const char *const PG_RMX_T[3] = {"", "LFO", "GATE"};
 /* the REMIX section's GATE page: the white keys are the gate's steps, the inner ring shows them */
 static int gate_edit(void);
+/* the SEND page (after 0.8.1): CRUSH on the voice's own sound; how much of it TORSION, the delay and the reverb hear */
+static const pref_t PG_SND[4] = {{K_SN, SN_CRUSH}, {K_SN, SN_TOR}, {K_SN, SN_DLY}, {K_SN, SN_REV}};
+static const char *const SN_NAMES[4] = {"CRUSH", "TOR", "DLY", "REV"};
 static const pref_t PG_GLO[4] = {{K_GL, GL_BPM}, {K_GL, GL_CH}, {K_GL, GL_OUT}, {K_GL, GL_SYNC}};
 
 static uint32_t voice_of_lane(void) { return sel_lane < NVOICE ? sel_lane : 0u; }
 static uint32_t npages(void)
 {
     switch (section) {
-    case SEC_VOICE: return sel_lane == L_MOD ? 1u : (sel_lane >= L_TIE ? 5u : 4u) + VX_ON[voice_of_lane()];
+    case SEC_VOICE: return sel_lane == L_MOD ? 1u : (sel_lane >= L_TIE ? 6u : 5u) + VX_ON[voice_of_lane()];   /* (+ SEND) */
     case SEC_FX: return NPG_FX;
     case SEC_SEQ: return 3u;
     case SEC_RMX: return 3u;
@@ -317,7 +321,9 @@ static const pref_t *page_refs(void)
     case SEC_VOICE:
         if (sel_lane == L_MOD) return PG_MODL;
         if (pg < 4u) return PG_VOICE[pg];
-        return pg == 4u && VX_ON[voice_of_lane()] ? PG_VX : PG_LANE;   /* (EXTRA, then LANE) */
+        pg -= 4u;                               /* EXTRA (if it has one), SEND, LANE (TIE, POD) */
+        if (VX_ON[voice_of_lane()] && !pg--) return PG_VX;
+        return pg ? PG_LANE : PG_SND;
     case SEC_FX: return PG_FX[pg];
     case SEC_SEQ: return PG_SEQ[pg];
     case SEC_RMX: return PG_RMX[pg];
@@ -331,7 +337,9 @@ static const char *page_title(void)
     case SEC_VOICE:
         if (sel_lane == L_MOD) return "LANE";
         if (pg < 4u) return PG_VOICE_T[pg];
-        return pg == 4u && VX_ON[voice_of_lane()] ? VX_T[voice_of_lane()] : "LANE";
+        pg -= 4u;
+        if (VX_ON[voice_of_lane()] && !pg--) return VX_T[voice_of_lane()];
+        return pg ? "LANE" : "SEND";
     case SEC_FX: return PG_FX_T[pg];
     case SEC_SEQ: return PG_SEQ_T[pg];
     case SEC_RMX: return PG_RMX_T[pg];
@@ -462,6 +470,11 @@ static pval_t pval(pref_t r)
         case T_STEP: v.max = 3; v.fmt = F_LIST; v.list = L_TSTEP; break;
         case T_BLEND: case T_GATE: case T_FDBK: case T_FOLD: case T_CLIP: case T_SPREAD: v.fmt = F_OFFN; break;
         }
+        break;
+    case K_SN:
+        v.p = &P.snd[voice_of_lane()][r.idx & 3u];
+        v.name = SN_NAMES[r.idx & 3u];
+        v.fmt = F_OFFN;
         break;
     case K_SL:
         if (r.idx == SL_LEN) { v.p = &P.slen[sec]; v.min = 1; v.max = 16; v.name = "LEN"; }
@@ -1002,8 +1015,12 @@ static int proj_load(uint32_t slot)
 {
     static project_t t;
     static project02_t o;
-    static union { project03_t r3; project_s4_t s4; } o3;
+    static union { project08_t r8; project03_t r3; project_s4_t s4; } o3;
     if (!blob_load(slot, &t, sizeof t) && t.magic == PROJ_MAGIC) { P = t; return 0; }
+    /* 0.4 .. 0.8.1 (no SEND page): every voice sends all, no CRUSH, as it sounded */
+    if (!blob_load(slot, &o3.r8, sizeof o3.r8) && o3.r8.magic == PROJ_MAGIC) {
+        proj_default(&t); proj_upgrade_head(&t, o3.r8.head, sizeof o3.r8.head, o3.r8.magic); P = t; return 0;
+    }
     /* the 0.3 release (no TORSION), step 4's build (no EXTRA pages, fx2[] either): what's missing gets its defaults */
     if (!blob_load(slot, &o3.r3, sizeof o3.r3) && o3.r3.magic == PROJ_MAGIC) {
         proj_default(&t); proj_upgrade_head(&t, o3.r3.head, sizeof o3.r3.head, o3.r3.magic); P = t; return 0;

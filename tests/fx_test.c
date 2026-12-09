@@ -679,6 +679,82 @@ int main(void)
         }
         playing = 0;
     }
+    /* the SEND page (after 0.8.1): a voice that keeps all of itself out of TORSION, DLY and REV comes out dry, and
+     * the rest of the mix exactly as if it weren't there; CRUSH: fewer levels, held samples; a project as 0.4 .. 0.8.1
+     * saved it: all of it kept, every voice sends all, no CRUSH */
+    {
+        static int32_t b[2 * B], r1[2 * B * 1400], r2[2 * B * 1400];
+        uint32_t f, k, run2, worst = 0, ne = 0;
+        double eo = 0;
+        for (run2 = 0; run2 < 2u; run2++) {
+            uint32_t seed = 12345u;
+            fx_reset(); fx_neutral(); memset(&T, 0, sizeof T); memset(tsp_buf, 0, sizeof tsp_buf); P.gmode = GM_OFF;
+            P.fx[FX_DSEND] = 100; P.fx[FX_DFB] = 60; P.fx[FX_RSEND] = 90; tor_preset(3); P.tor[T_BLEND] = 100;
+            for (f = 0; f < 1400u; f++) {
+                for (i = 0; i < B; i++) {
+                    uint32_t t = f * B + i;
+                    int32_t a = 0, kk = (int32_t)(5000 * sin(2 * M_PI * 55.0 * t / FS)) * ((t % 22050u) < 6000u);
+                    seed = seed * 1664525u + 1013904223u;
+                    if ((t % 11025u) < 1500u) a = (int32_t)(seed >> 20) - 2048;   /* (hat-ish noise, quiet) */
+                    for (k = 0; k < 2u; k++) {
+                        b[2 * i + k] = a * 2 + (run2 ? kk : 0);
+                        snd_def[SB_T][2 * i + k] = snd_def[SB_D][2 * i + k] = snd_def[SB_R][2 * i + k] = run2 ? kk : 0;
+                        snd_dt[0][2 * i + k] = snd_dt[1][2 * i + k] = 0;
+                    }
+                }
+                snd_on = (uint8_t)run2;
+                fx_render(b, B);
+                memcpy((run2 ? r2 : r1) + 2 * f * B, b, sizeof b);
+            }
+        }
+        snd_on = 0;
+        for (f = 0; f < 1400u * B; f++) {
+            int32_t kk = (int32_t)(5000 * sin(2 * M_PI * 55.0 * f / FS)) * ((f % 22050u) < 6000u);
+            for (k = 0; k < 2u; k++) {
+                int32_t d = r2[2 * f + k] - kk - r1[2 * f + k];
+                uint32_t a = (uint32_t)(d < 0 ? -d : d);
+                if (a > worst) worst = a;
+                eo += (double)r1[2 * f + k] * r1[2 * f + k]; ne++;
+            }
+        }
+        printf("     SEND: a kick kept out of TORSION, DLY, REV: the mix less the dry kick vs without it: %u apart at most "
+               "(the effects' level %.0f RMS)\n", worst, sqrt(eo / ne));
+        check(worst <= 4u && eo / ne > 1e5, "SEND 0 on all three: the voice dry, the rest as if it weren't there");
+    }
+    {
+        static int32_t t[2 * B];
+        uint32_t lv = 0, held = 0, f;
+        int32_t seen[64]; uint32_t ns = 0;
+        memset(CR, 0, sizeof CR);
+        for (f = 0; f < 8u; f++) {
+            for (i = 0; i < B; i++) t[2 * i] = t[2 * i + 1] = (int32_t)(20000 * sin(2 * M_PI * 440.0 * (f * B + i) / FS));
+            crush(t, B, 0, 127);
+            for (i = 0; i < B; i++) {
+                uint32_t j;
+                if (i && t[2 * i] == t[2 * i - 2]) held++;
+                for (j = 0; j < ns && seen[j] != t[2 * i]; j++) ;
+                if (j == ns && ns < 64u) seen[ns++] = t[2 * i];
+            }
+        }
+        lv = ns;
+        printf("     CRUSH 127 on a 440 Hz sine: %u levels, %u of %u samples held\n", lv, held, 8u * (B - 1u));
+        check(lv <= 12u && held > 8u * (B - 1u) / 2u, "CRUSH 127: a few levels, most samples held");
+    }
+    {
+        static project08_t o;
+        static project_t t8;
+        int same = 1;
+        check(sizeof(project08_t) != sizeof(project_t) && sizeof(project08_t) != sizeof(project03_t),
+              "0.4 .. 0.8.1 and new projects differ in size (the store tells them apart)");
+        for (i = 0; i < sizeof o; i++) ((uint8_t *)&o)[i] = (uint8_t)(i * 7u + 1u);
+        o.magic = PROJ_MAGIC;
+        memset(&t8, 0, sizeof t8);
+        for (i = 0; i < NVOICE; i++) memcpy(t8.snd[i], SND_DEFAULT, 4);
+        proj_upgrade_head(&t8, o.head, sizeof o.head, o.magic);
+        if (memcmp(&t8, o.head, sizeof o.head)) same = 0;
+        for (i = 0; i < NVOICE; i++) if (t8.snd[i][SN_CRUSH] || t8.snd[i][SN_TOR] != 127 || t8.snd[i][SN_DLY] != 127 || t8.snd[i][SN_REV] != 127) same = 0;
+        check(same && t8.magic == PROJ_MAGIC, "a 0.8.1 project: all of it kept; every voice sends all, no CRUSH");
+    }
     printf(fails ? "FX TESTS FAILED (%d)\n" : "FX TESTS PASSED\n", fails);
     return fails != 0;
 }

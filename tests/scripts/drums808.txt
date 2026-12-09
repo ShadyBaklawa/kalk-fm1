@@ -4,6 +4,7 @@
 3900 keys 0x20
 3950 keys 0
 4000 enc 0 -1
+4005 enc 0 -1
 4010 enc 2 1
 4200 shot
 7800 enc 3 6

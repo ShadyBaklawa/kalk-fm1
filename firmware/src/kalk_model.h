@@ -50,7 +50,8 @@ enum {
 /* each voice's EXTRA page (vx[voice][]) */
 enum { VX_GRAIN, VX_SPEED, VX_GSIZE };          /* kick, snare (samples): grain jitter, speed (64 = 1x), grain size */
 enum { VX_808, VX_TONE, VX_COLOR, VX_SNAP };    /* hat: NOISE / 808 mode, its band passes' centre and balance, the attack */
-enum { VX_FMA, VX_FMD, VX_DROP, VX_FMNZ };      /* tie: FM envelope attack and decay (0: as before), pitch drop, noise FM */
+enum { VX_FMA, VX_FMD, VX_DROP, VX_FMNZ };
+enum { SN_CRUSH, SN_TOR, SN_DLY, SN_REV };      /* (after 0.8.1) snd[voice][]: the SEND page */      /* tie: FM envelope attack and decay (0: as before), pitch drop, noise FM */
 /* fx2[] */
 enum { F2_BEAT, F2_BATK, F2_BREL, F2_BSRC,      /* FOLLOW: amount (64: off), attack, release, source */
        F2_PLVL, F2_PLO, F2_PHI, F2_PDEC,        /* PULP: level (0: off), the tracker's range, decay */
@@ -88,6 +89,8 @@ typedef struct {
     uint8_t fx2[NFX2];                          /* more effects: FOLLOW (the beat-following low pass), PULP */
     /* (after 0.3, the release) */
     uint8_t tor[NTOR];                          /* TORSION: the animated distortion (T_...) */
+    /* (after 0.8.1) */
+    uint8_t snd[NVOICE][4];                     /* each voice's SEND page: CRUSH (0: off), into TORSION, DLY, REV (127: all) */
     uint32_t magic;                             /* PROJ_MAGIC: a valid project */
 } project_t;
 enum { GM_OFF, GM_PRE, GM_POST };
@@ -107,9 +110,11 @@ typedef struct {
 /* the layouts since 0.2 only grew at the end: a project as one of them saved it is the same up to a point, then its
  * magic. The 0.3 release (vx[] and fx2[] in, no tor[]) and step 4's build before it (commit 038db4a, neither) */
 typedef struct { uint8_t head[offsetof(project_t, tor)]; uint32_t magic; } project03_t;
+typedef struct { uint8_t head[offsetof(project_t, snd)]; uint32_t magic; } project08_t;   /* 0.4 .. 0.8.1: no SEND */
 typedef struct { uint8_t head[offsetof(project_t, vx)]; uint32_t magic; } project_s4_t;
 _Static_assert(sizeof(project03_t) == 628u, "the 0.3 release's layout as it was saved");
 _Static_assert(sizeof(project_s4_t) == 592u, "step 4's layout as it was saved");
+_Static_assert(sizeof(project08_t) == 652u, "0.4 .. 0.8.1's layout as it was saved");
 
 /* such a project (n bytes of head) into t, which already holds the defaults */
 static void proj_upgrade_head(project_t *t, const uint8_t *head, uint32_t n, uint32_t magic)

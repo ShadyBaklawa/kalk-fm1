@@ -417,6 +417,8 @@ static void beat_follow(int32_t mixpeak)
     X.beat += k ? k : (lev > X.beat) - (lev < X.beat);   /* (the last steps one at a time: it settles exactly) */
 }
 
+static svf_t snd_mf[2][2];                      /* (the SEND page: the master filter again, for DLY's and REV's deficits) */
+static uint8_t snd_mf_on;
 static void master_filter(int32_t *b, uint32_t n)
 {
     int32_t cut = P.fx[FX_FCUT], res = P.fx[FX_FRES], peak = 0, beat = (int32_t)P.fx2[F2_BEAT] - 64;
@@ -432,7 +434,7 @@ static void master_filter(int32_t *b, uint32_t n)
         if (cut > 126) cut = 126;               /* (it keeps running wide open: no jump when it closes again) */
     } else X.beat = 0;
     cut = clampi(cut, 0, 127);
-    if (cut >= 127 && res < 4) { X.mcut = 255; return; }
+    if (cut >= 127 && res < 4) { X.mcut = 255; snd_mf_on = 0; return; }
     if (cut != X.mcut || res != X.mres) {
         for (c = 0; c < 2u; c++) svf_set(&X.mf[c], SVF_G[cut], (uint32_t)res);
         X.mcut = cut; X.mres = res;
@@ -443,6 +445,17 @@ static void master_filter(int32_t *b, uint32_t n)
             if (a > peak) peak = a;
             b[2u * i + c] = svf_run(&X.mf[c], v, 0);
         }
+    if (snd_on) {                               /* what the voices keep out of DLY and REV: through the same filter */
+        uint32_t q;
+        for (q = 0; q < 2u; q++)
+            for (c = 0; c < 2u; c++) {
+                svf_t *f = &snd_mf[q][c];
+                if (!snd_mf_on) f->ic1 = f->ic2 = 0;
+                f->a1 = X.mf[c].a1; f->a2 = X.mf[c].a2; f->a3 = X.mf[c].a3; f->k = X.mf[c].k;
+                for (i = 0; i < n; i++) snd_def[SB_D + q][2u * i + c] = svf_run(f, snd_def[SB_D + q][2u * i + c], 0);
+            }
+    }
+    snd_mf_on = snd_on;
     X.follow = peak > X.follow ? peak : X.follow - (X.follow >> 6);
 }
 
@@ -486,6 +499,7 @@ static void delay(int32_t *b, uint32_t n)
     int32_t lo = P.fx[FX_DLO] ? (int32_t)P.fx[FX_DLO] * P.fx[FX_DLO] * 9337 / 16129 : 0;
     uint32_t ftype = P.fx[FX_DFTYPE] < 3u ? P.fx[FX_DFTYPE] : 0u, d8[2];
     int filt = P.fx[FX_DFREQ] < 114u || P.fx[FX_DRES] || ftype || P.fx[FX_DFM];   /* (all at rest: the 0.2 delay) */
+    const int32_t *dd = snd_on ? snd_def[SB_D] : 0;   /* (the voices' DLY sends: what they keep out) */
     for (uint32_t k = 0; k < 2u * n; k++) dl_out[k] = 0;
     if (P.fx[FX_DINV]) fb = -fb;
     if (!send) {
@@ -513,7 +527,7 @@ static void delay(int32_t *b, uint32_t n)
                 X.ddamp[c] += MUL15(r[c] - X.ddamp[c], damp);
             }
             for (c = 0; c < 2u; c++) {
-                int32_t in = MUL15((X.dodd[c] + b[2u * i + c]) >> 1, send);
+                int32_t in = MUL15((X.dodd[c] + b[2u * i + c] - (dd ? dd[2u * i + c] : 0)) >> 1, send);
                 int32_t back = mix15(X.ddamp[c], X.ddamp[c ^ 1u], w);   /* width: the other side's echo */
                 if (lo) { X.dlo[c] += MUL15(in - X.dlo[c], lo); in -= X.dlo[c]; }   /* LO CUT going in */
                 dl_buf[c][X.dw & (DL_LEN - 1u)] = (int16_t)(filt ? soft15(in + MUL15(back, fb))   /* (limiting: resonance) */
@@ -523,7 +537,7 @@ static void delay(int32_t *b, uint32_t n)
             }
             X.dw++;
         } else
-            for (c = 0; c < 2u; c++) X.dodd[c] = b[2u * i + c];
+            for (c = 0; c < 2u; c++) X.dodd[c] = b[2u * i + c] - (dd ? dd[2u * i + c] : 0);
         for (c = 0; c < 2u; c++) {              /* (half way between the last two: a linear step) */
             int32_t o = (i & 1u) ? X.dcur[c] : (X.dprev[c] + X.dcur[c]) >> 1;
             b[2u * i + c] += o;
@@ -677,6 +691,11 @@ static void gate(int32_t *b, uint32_t n, uint32_t where)
         if (X.gate_now > 32700 && tg == 32767) X.gate_now = 32767;
         b[2u * i] = MUL15(b[2u * i], X.gate_now);
         b[2u * i + 1u] = MUL15(b[2u * i + 1u], X.gate_now);
+        if (snd_on && where == GM_PRE) {        /* (what the voices keep out of the effects: gated the same) */
+            uint32_t q, c;
+            for (q = 0; q < NSB; q++) for (c = 0; c < 2u; c++) snd_def[q][2u * i + c] = MUL15(snd_def[q][2u * i + c], X.gate_now);
+            for (q = 0; q < 2u; q++) for (c = 0; c < 2u; c++) snd_dt[q][2u * i + c] = MUL15(snd_dt[q][2u * i + c], X.gate_now);
+        }
     }
 }
 
@@ -887,17 +906,78 @@ static void torsion(int32_t *b, uint32_t n)
     T.genv = peak > T.genv ? peak : T.genv - (T.genv >> 3);   /* (the gate's level: fast up, ~5 ms down) */
 }
 
+/* ---- the SEND page's bookkeeping (kalk_voice.c: snd_def): the effects between the voices and DLY / REV change the
+ * sound; what a voice keeps out of DLY and REV is changed along with it, near enough. TORSION: its share of what
+ * TORSION added (by level); XFX and EQ: their gain; FILTER: the same filter (master_filter) */
+static int64_t energy(const int32_t *b, uint32_t n)
+{
+    int64_t e = 0;
+    uint32_t j;
+    for (j = 0; j < 2u * n; j++) { int32_t x = b[j] >> 4; e += (int64_t)x * x; }
+    return e;
+}
+static uint32_t isqrt32(uint32_t x)
+{
+    uint32_t r = 0, bit = 1u << 30;
+    while (bit > x) bit >>= 2;
+    while (bit) { if (x >= r + bit) { x -= r + bit; r = (r >> 1) + bit; } else r >>= 1; bit >>= 2; }
+    return r;
+}
+static int32_t amp_ratio(int64_t num, int64_t den)   /* sqrt(num / den), Q15, at most 2 */
+{
+    int64_t r16;
+    if (den <= 0) return num > 0 ? 65536 : 32768;
+    r16 = (num << 16) / den;                    /* (Q16, capped at 4) */
+    if (r16 > 4 * 65536) r16 = 4 * 65536;
+    return (int32_t)isqrt32((uint32_t)(r16 << 14));
+}
+static void snd_scale(int32_t g)                /* XFX, EQ: their gain on what DLY and REV are kept from */
+{
+    uint32_t j, q;
+    if (g == 32768) return;
+    for (q = SB_D; q <= SB_R; q++) for (j = 0; j < 2u * 32u; j++) snd_def[q][j] = MUL15(snd_def[q][j], g);
+}
+
 static void fx_render(int32_t *b, uint32_t n)
 {
     int32_t dry[32];                            /* (n is BLK, 32) the mix before the delay, mono: the reverb's SEND */
+    static int32_t bus[2u * 32u];
     uint32_t i;
+    int64_t e0 = 0;
     pulp(b, n);
     gate(b, n, GM_PRE);
-    torsion(b, n);
-    xfx(b, n);
-    master_filter(b, n);
-    eq(b, n);
-    for (i = 0; i < n && i < 32u; i++) dry[i] = (b[2u * i] + b[2u * i + 1u]) >> 1;
+    if (snd_on && P.tor[T_BLEND]) {             /* TORSION hears its bus: the mix less what the voices keep out */
+        int32_t fd, fr;
+        for (i = 0; i < 2u * n; i++) bus[i] = b[i] -= snd_def[SB_T][i];
+        e0 = energy(bus, n);
+        fd = e0 ? amp_ratio(energy(snd_dt[0], n), e0) : 0;   /* (a silent bus: what TORSION adds is its own tail) */
+        fr = e0 ? amp_ratio(energy(snd_dt[1], n), e0) : 0;
+        if (fd > 32768) fd = 32768;
+        if (fr > 32768) fr = 32768;
+        torsion(b, n);
+        for (i = 0; i < 2u * n; i++) {
+            int32_t d = b[i] - bus[i];          /* what TORSION added: the voices' share of it goes with them */
+            b[i] += snd_def[SB_T][i];
+            snd_def[SB_D][i] += MUL15(d, fd);
+            snd_def[SB_R][i] += MUL15(d, fr);
+        }
+    } else torsion(b, n);
+    {
+        int xa = snd_on && P.fx[FX_XTYPE] != XF_THRU && P.fx[FX_XMIX];   /* (at rest they change nothing) */
+        int ea = snd_on && (P.fx[FX_EQLO] != 64u || P.fx[FX_EQMID] != 64u || P.fx[FX_EQHI] != 64u || P.fx[FX_EQAMP]);
+        if (xa) e0 = energy(b, n);
+        xfx(b, n);
+        if (xa) snd_scale(amp_ratio(energy(b, n), e0));
+        master_filter(b, n);
+        if (ea) e0 = energy(b, n);
+        eq(b, n);
+        if (ea) snd_scale(amp_ratio(energy(b, n), e0));
+    }
+    if (snd_on)
+        for (i = 0; i < n && i < 32u; i++)
+            dry[i] = (b[2u * i] - snd_def[SB_R][2u * i] + b[2u * i + 1u] - snd_def[SB_R][2u * i + 1u]) >> 1;
+    else
+        for (i = 0; i < n && i < 32u; i++) dry[i] = (b[2u * i] + b[2u * i + 1u]) >> 1;
     delay(b, n);
     reverb(b, dry, n);
     out_stage(b, n);

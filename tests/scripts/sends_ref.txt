@@ -1,0 +1,27 @@
+# sends.txt with every voice sending all, no CRUSH: the reference for tests/kalk_send_check.sh
+100 btn 12
+150 btn 2
+160 btn 2
+170 enc 2 5
+200 btn 2
+210 btn 2
+220 enc 5 25
+230 btn 2
+240 enc 5 20
+3800 shot
+3950 keys 0x2
+3955 keys 0
+3960 btn 8
+3965 enc 0 -1
+4300 shot
+7800 keys 0x8
+7805 keys 0
+8100 shot
+11700 keys 0x20
+11705 keys 0
+12000 shot
+15600 keys 0x100
+15605 keys 0
+15900 shot
+19500 btn 12
+21000 end

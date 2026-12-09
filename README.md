@@ -73,7 +73,7 @@ installer, or M-VAVE's official V15: the [FM-1 Firmware Hub](https://thefirmware
 | **PLAY** | start / stop. With MIDI clock (GLOBAL > SYNC MIDI): START / STOP from the clock, KALK follows its tempo and phase |
 | **REC** | XFX pages: record your K2 / K3 moves (X / Y) over 4 bars; XFX MOTION > PLAY plays them back. SEL + REC: forget it. Holding a lane key: clear that lane. REMIX page: NOW on / off |
 | **HOME** | the selected lane's SOUND page. **SEL + HOME**: a random kit (see below); **SEL + GLO**: swap back to the kit before |
-| **EDIT** | the selected lane's pages: SOUND, FILTER, SHAPE, MOD, EXTRA, LANE (again: next; SEL + EDIT: back) |
+| **EDIT** | the selected lane's pages: SOUND, FILTER, SHAPE, MOD, EXTRA, SEND, LANE (again: next; SEL + EDIT: back) |
 | **FX** | the effects. Again: the next group (XFX, TORSION, FILTER, DELAY, REVERB, PULP, MASTER). **SEL + FX**: every effect off (each one's amount to 0, XFX motion off; the pattern, FILTER, EQ and OUT stay). Again, while they're all still off: back as they were |
 | **SEQ, ARP** | sequence, remix (again: next page; SEL + it: back). **GLO**: global, with the CPU meter |
 | **SELECT** | every page of the section, one by one. **K1-K4**: the four values along the bottom. **ALGORITHM**: tempo. **PRESETS**: the project slot (1-8) |
@@ -132,7 +132,7 @@ filter and its own four knobs, within ranges that keep it a drum kit. The levels
 EXTRA pages stay. **SEL + GLO** swaps back to the kit before the last roll (press it again to swap forward). Like any
 change, SAVE keeps it.
 
-### The EXTRA page (after MOD; TIE's LANE comes after it)
+### The EXTRA page (after MOD; then SEND, and TIE's and POD's LANE)
 
 | | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
@@ -141,6 +141,19 @@ change, SAVE keeps it.
 | **TIE**: FM ENV (a richer FM drum) | FM ATK: the FM fades in (OFF: struck) | FM DEC: the FM's own decay (AUTO: from DECAY) | DROP: starts up to 3 octaves above and falls to the note | NOISFM: noise into the modulator |
 
 At GRAIN OFF and SPEED 100 % the sample plays as before. A project saved by 0.2 or 0.3 loads with the EXTRA pages at rest.
+
+### The SEND page (after EXTRA; every voice)
+
+| K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- |
+| CRUSH: this voice alone, fewer bits and fewer samples (OFF: none) | TOR: how much of it TORSION hears | DLY: how much of it goes into the delay | REV: how much of it goes into the reverb |
+
+At 127 a voice is all in, at OFF it's left out: a dry kick under a delayed snare, a hat crushed but out of the reverb.
+TORSION, the delay and the reverb still run once, on what the voices send them, and their own K4 sets how much of
+each you hear. A voice left out of TORSION, DLY and REV comes out exactly as it would with those effects off. XFX,
+FILTER and EQ still work on the whole mix (what a voice keeps out of DLY and REV goes through them too, near enough;
+XFX's glitches can let a little through). A project saved before 0.9 loads with every voice sending all and CRUSH
+off, so it sounds as it did.
 
 ## The sequence
 
@@ -164,7 +177,7 @@ At GRAIN OFF and SPEED 100 % the sample plays as before. A project saved by 0.2 
 
 ## The effects
 
-The effects work on the whole mix (each voice has its own filter, SAT, pan and EXTRA page). FX's pages come in
+The effects work on the whole mix (each voice has its own filter, SAT, pan, EXTRA page, and SEND page for how much of it TORSION, the delay and the reverb hear). FX's pages come in
 seven groups, in the order you'd reach for them; FX jumps to the next group. On each effect's first
 page **K4 is how much of it, and 0 is off** (XFX MIX, TORSION BLEND, FOLLOW BEAT, DELAY SEND, REVERB SEND, PULP LEVEL).
 

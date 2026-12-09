@@ -494,15 +494,68 @@ static void render_grain(voice_t *v, int32_t *out, uint32_t n)
     }
 }
 
+static void render_voice(uint32_t k, int32_t *out, uint32_t n)
+{
+    voice_t *v = &V[k];
+    if (v->sm) { if (v->grn) render_grain(v, out, n); else render_sample(v, out, n); return; }
+    switch (k) {
+    case V_KICK: render_kick(v, out, n); break;
+    case V_SNARE: render_snare(v, out, n); break;
+    case V_HATC: case V_HATO: render_hat(v, out, n); break;
+    case V_TIE: render_tie(v, out, n); break;
+    default: render_pod(v, out, n); break;
+    }
+}
+
+/* (after 0.8.1) each voice's SEND page: CRUSH on its own sound, and how much of it TORSION, the delay and the reverb
+ * hear. They still run once, on the mix: what a voice keeps out of one is counted here (snd_def), and the effect
+ * takes it off its input. All sends full, no CRUSH (every project before 0.9): none of this runs */
+static const uint8_t SND_DEFAULT[4] = {0, 127, 127, 127};
+enum { SB_T, SB_D, SB_R, NSB };
+static int32_t snd_def[NSB][2u * 32u];          /* per bus: the sum of (1 - send) x voice */
+static int32_t snd_dt[2][2u * 32u];             /* for DLY, REV: of that, what went into TORSION ((1 - send) x TOR x voice) */
+static uint8_t snd_on;                          /* this block: some voice sent less than all (the buffers count) */
+static struct { int32_t h[2]; uint32_t ph; } CR[NV_RUN];
+static int32_t snd_k(uint32_t s) { return s >= 127u ? 0 : (int32_t)((127u - s) * 32768u / 127u); }   /* 1 - send, Q15 */
+static void crush(int32_t *t, uint32_t n, uint32_t k, uint32_t amt)   /* CRUSH: fewer bits, then fewer samples */
+{
+    uint32_t i, c, hold = 1u + amt * amt / 1100u, sh = amt * 12u / 127u;   /* 1..15 frames held; 0..12 bits off */
+    int32_t rnd = sh ? 1 << (sh - 1u) : 0;
+    for (i = 0; i < n; i++) {
+        if (!CR[k].ph) for (c = 0; c < 2u; c++) CR[k].h[c] = ((t[2u * i + c] + rnd) >> sh) << sh;
+        if (++CR[k].ph >= hold) CR[k].ph = 0;
+        t[2u * i] = CR[k].h[0]; t[2u * i + 1u] = CR[k].h[1];
+    }
+}
+
+static void snd_acc(int32_t *d, const int32_t *t, int32_t k, uint32_t n)   /* d += t x k (Q15) */
+{
+    uint32_t j;
+    if (!k) return;
+    if (k == 32768) { for (j = 0; j < 2u * n; j++) d[j] += t[j]; return; }   /* (a send at 0: all of it) */
+    for (j = 0; j < 2u * n; j++) d[j] += MUL15(t[j], k);
+}
+
 static void voices_render(int32_t *out, uint32_t n)
 {
-    uint32_t k;
-    for (k = 0; k < NV_RUN; k++)                /* the samples first (one loop for all) */
-        if (V[k].on && V[k].sm) { if (V[k].grn) render_grain(&V[k], out, n); else render_sample(&V[k], out, n); }
-    if (V[V_KICK].on && !V[V_KICK].sm) render_kick(&V[V_KICK], out, n);
-    if (V[V_SNARE].on && !V[V_SNARE].sm) render_snare(&V[V_SNARE], out, n);
-    if (V[V_HATC].on && !V[V_HATC].sm) render_hat(&V[V_HATC], out, n);
-    if (V[V_HATO].on && !V[V_HATO].sm) render_hat(&V[V_HATO], out, n);
-    if (V[V_TIE].on && !V[V_TIE].sm) render_tie(&V[V_TIE], out, n);
-    if (V[V_POD].on && !V[V_POD].sm) render_pod(&V[V_POD], out, n);
+    static int32_t t[2u * 32u];
+    uint32_t q, k, j;
+    snd_on = 0;
+    for (q = 0; q < 2u * NV_RUN; q++) {         /* (the samples first, then the synths: the order the noise is drawn in) */
+        const uint8_t *sd;
+        int32_t kt, kd, kr, ktd, ktr;
+        k = q % NV_RUN;
+        if (!V[k].on || (q < NV_RUN) != (V[k].sm != 0)) continue;
+        sd = P.snd[V_PARAMS[k]];
+        if (!sd[SN_CRUSH] && sd[SN_TOR] >= 127u && sd[SN_DLY] >= 127u && sd[SN_REV] >= 127u) { render_voice(k, out, n); continue; }
+        if (!snd_on) { memset(snd_def, 0, sizeof snd_def); memset(snd_dt, 0, sizeof snd_dt); snd_on = 1; }
+        memset(t, 0, 2u * n * sizeof *t);
+        render_voice(k, t, n);
+        if (sd[SN_CRUSH]) crush(t, n, k, sd[SN_CRUSH]);
+        kt = snd_k(sd[SN_TOR]); kd = snd_k(sd[SN_DLY]); kr = snd_k(sd[SN_REV]);
+        ktd = MUL15(kd, 32768 - kt); ktr = MUL15(kr, 32768 - kt);
+        for (j = 0; j < 2u * n; j++) out[j] += t[j];
+        snd_acc(snd_def[SB_T], t, kt, n); snd_acc(snd_def[SB_D], t, kd, n); snd_acc(snd_def[SB_R], t, kr, n);
+        snd_acc(snd_dt[0], t, ktd, n); snd_acc(snd_dt[1], t, ktr, n);
+    }
 }

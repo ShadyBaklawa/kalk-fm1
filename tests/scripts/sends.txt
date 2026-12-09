@@ -1,0 +1,37 @@
+# the SEND page (v0.9), 124 BPM: two bars with TORSION (GRID), the delay and the reverb on all of it; then the
+# kick dry (TOR, DLY, REV 0); the snare out of TORSION; the hat CRUSHed, dry of the delay and reverb; the tie CRUSHed.
+# tests/kalk_send_check.sh measures it; the v0.9 SEND demo mp3 is this
+100 btn 12
+150 btn 2
+160 btn 2
+170 enc 2 5
+200 btn 2
+210 btn 2
+220 enc 5 25
+230 btn 2
+240 enc 5 20
+3800 shot
+3950 keys 0x2
+3955 keys 0
+3960 btn 8
+3965 enc 0 -1
+3970 enc 3 -127
+3975 enc 4 -127
+3980 enc 5 -127
+4300 shot
+7800 keys 0x8
+7805 keys 0
+7810 enc 3 -127
+8100 shot
+11700 keys 0x20
+11705 keys 0
+11710 enc 2 35
+11715 enc 4 -127
+11720 enc 5 -127
+12000 shot
+15600 keys 0x100
+15605 keys 0
+15610 enc 2 25
+15900 shot
+19500 btn 12
+21000 end
