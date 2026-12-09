@@ -1,8 +1,16 @@
 # KALK
 
-**A beat composer for the M-VAVE FM-1**, after the workflow of Native Instruments' *Limelite* (Reaktor). Five
-drum and tone voices, each with 16 synthesised variants and 8 CC0 samples, a three-lane main sequence in four patterns, a second window of lanes that loop on
-their own lengths, 127 remix variations, an XY effect with recorded motion, a tempo-synced delay and a maximiser.
+**A beat composer for the M-VAVE FM-1**, after the workflow of Native Instruments' *Limelite* (Reaktor). Switch it
+on, press PLAY: four demo patterns (house, broken, electro, half time) and eight kits, ready to bend.
+
+- **Five voices:** KICK, SNARE, HAT, TIE (an FM tone) and POD (a struck perc), each with 16 synthesised sounds and
+  8 dark / techno / glitch samples. **SEL + HOME** rolls a whole new kit.
+- **Sequence:** patterns A-D and chains, a second window of lanes that loop on their own lengths, 127 remixes, a remix
+  LFO that pushes the playhead around, and a gate lane that chops the mix.
+- **Effects:** an XY effect with 18 types whose moves you can record, TORSION (an animated crusher), a filter that
+  follows the beat, a tape-style reson delay, a reverb, PULP (a percussion oscillator that plays at the pitch of your
+  drums), an EQ and a maximiser.
+- 8 save slots, MIDI in and out, clock sync.
 
 *Kalk* is lime, the stone. KALK is an independent work: no code, samples or artwork of
 Limelite are in it. Every sound is synthesised here (CC0).
@@ -22,14 +30,31 @@ sit on the panel: each one's name, value and a bar. Along the top the slot, wher
 
 ## Install
 
-**The easy way:** download `kalk-X.Y-installer.html` (from the Releases, or ask), open it in **Chrome or Edge** on a
-computer, connect the FM-1 by USB, press **Install** and allow MIDI. The firmware is inside the page; nothing else
-to get. (It's Felucca's web installer code, trimmed for KALK; `tools/make_installer.py` makes it.)
+**The easy way:** on the [FM-1 Firmware Hub](https://thefirmwarehub.com), once KALK is listed there: press
+**Install** on its card, in **Chrome or Edge**, with the FM-1 on USB.
+
+**The installer page:** `kalk-X.Y-installer.html` works opened from a file in **Chrome or Edge**: connect the FM-1 by
+USB, press **Install** and allow MIDI. The firmware is inside the page. Make one from a release's `.fwsc` with
+`python3 tools/make_installer.py kalk-X.Y.fwsc X.Y kalk-X.Y-installer.html` (Python 3, nothing else to install).
+It's Felucca's web installer code, trimmed for KALK.
 
 From a terminal instead: `pip install mido python-rtmidi`, then `python3 tools/fm1_install.py kalk-X.Y.fwsc`.
 
 If it does not start: hold **OCT-** while switching on (USB rescue), and install another firmware (Felucca's web
-installer, or M-VAVE's official V15 / the [FM-1 Firmware Hub](https://thefirmwarehub.com)'s *Return to official V15*).
+installer, or M-VAVE's official V15: the [FM-1 Firmware Hub](https://thefirmwarehub.com)'s *Back to official V15*).
+
+## The first five minutes
+
+1. The first time, KALK starts on slot 1 with the demo. Press **PLAY**.
+2. Switch patterns with the black keys **G#4 A, A#4 B, C#5 C, D#5 D** (they change at the end of the bar).
+3. Pick a lane with a black key (**F#3** KICK, **G#3** SNARE, **A#3** HAT, **C#4** TIE, **D#4** POD) and tap the
+   **white keys**: they are its 16 steps. Hold one for an accent.
+4. Hold **F#5 (NOW)**: the remix plays while you hold it.
+5. **SEL + HOME**: a random kit. Don't like it? **SEL + GLO** takes you back.
+6. Other kits: stop, turn **PRESETS** to 2..8 and press **SEL + SAVE** (909, DARK, RUMBLE, INDUSTR, ACID, GLITCH, LO-FI).
+7. **FX** opens the effects (XFX, the first time): K1 picks the effect, K2 and K3 move it, **K4 is how much**
+   (0 is off). FX again: the next group; on each one's first page K4 is again how much.
+8. **SAVE** (stopped) keeps it all in the slot; KALK starts on the last slot you used.
 
 ## The panel
 
@@ -46,7 +71,7 @@ installer, or M-VAVE's official V15 / the [FM-1 Firmware Hub](https://thefirmwar
 | **A B C D** | the pattern: playing, it changes at the end of the bar. Hold one and press another: copy |
 | **NOW** (F#5) | the remix, while held |
 | **PLAY** | start / stop. With MIDI clock (GLOBAL > SYNC MIDI): START / STOP from the clock, KALK follows its tempo and phase |
-| **REC** | XFX pages: record the pad's motion (X / Y) over 4 bars. SEL + REC: forget it. Holding a lane key: clear that lane. REMIX page: NOW on / off |
+| **REC** | XFX pages: record your K2 / K3 moves (X / Y) over 4 bars; XFX MOTION > PLAY plays them back. SEL + REC: forget it. Holding a lane key: clear that lane. REMIX page: NOW on / off |
 | **HOME** | the selected lane's SOUND page. **SEL + HOME**: a random kit (see below); **SEL + GLO**: swap back to the kit before |
 | **EDIT** | the selected lane's pages: SOUND, FILTER, SHAPE, MOD, EXTRA, LANE (again: next; SEL + EDIT: back) |
 | **FX** | the effects. Again: the next group (XFX, TORSION, FILTER, DELAY, REVERB, PULP, MASTER); SEL + FX: back |
@@ -129,6 +154,9 @@ At GRAIN OFF and SPEED 100 % the sample plays as before. A project saved by 0.2 
 - **Remix LFO** (ARP again): DEPTH 0-15 steps that an LFO pushes the play position of the main lanes ahead or back
   (steps get skipped, repeated, played backwards); RATE 1/4 bar .. 8 bars; SHAPE SINE, TRI, SAW UP, SAW DN, SQUARE,
   RANDOM (a new jump every step), DRUNK (a step at a time); LANES as above. DEPTH 0: off.
+- **MOD lane** (F#4): makes no sound. Its steps (VAL 1-15: hold a step, turn K1) move something else: a voice's
+  MOD page (MOD> WAV, PITCH, DECAY or CUT, and MOD for how much and which way), FILTER > MOD, or XFX MOTION > MOD>FX.
+  Nothing listens to it until you set one of these.
 - **Gate** (ARP a third time): a 16-step lane that cuts the sound on its steps, while playing. On this page the white keys
   are its steps and the inner ring shows them in red. GATE: OFF, PRE FX (the echoes and the reverb ring on through the
   cuts) or POST FX (hard cuts); RATE 1/8, 1/16 or 1/32 (the 16 steps then run twice a bar: stutters); DEPTH (how much
@@ -136,7 +164,8 @@ At GRAIN OFF and SPEED 100 % the sample plays as before. A project saved by 0.2 
 
 ## The effects
 
-FX's pages come in seven groups, in the order you'd reach for them; FX jumps to the next group. On each effect's first
+The effects work on the whole mix (each voice has its own filter, SAT, pan and EXTRA page). FX's pages come in
+seven groups, in the order you'd reach for them; FX jumps to the next group. On each effect's first
 page **K4 is how much of it, and 0 is off** (XFX MIX, TORSION BLEND, FOLLOW BEAT, DELAY SEND, REVERB SEND, PULP LEVEL).
 
 | Group | Page | K1 | K2 | K3 | K4 |
