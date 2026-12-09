@@ -923,13 +923,14 @@ static uint32_t isqrt32(uint32_t x)
     while (bit) { if (x >= r + bit) { x -= r + bit; r = (r >> 1) + bit; } else r >>= 1; bit >>= 2; }
     return r;
 }
-static int32_t amp_ratio(int64_t num, int64_t den)   /* sqrt(num / den), Q15, at most 2 */
+static int32_t amp_ratio(int64_t num, int64_t den)   /* sqrt(num / den), Q15, at most 2 (no 64-bit division here) */
 {
-    int64_t r16;
+    uint32_t q;
     if (den <= 0) return num > 0 ? 65536 : 32768;
-    r16 = (num << 16) / den;                    /* (Q16, capped at 4) */
-    if (r16 > 4 * 65536) r16 = 4 * 65536;
-    return (int32_t)isqrt32((uint32_t)(r16 << 14));
+    if (num >= 4 * den) return 65536;
+    while (den >= 32768) { num >>= 1; den >>= 1; }   /* (both the same: equal stays equal) */
+    q = ((uint32_t)num << 14) / (uint32_t)den;   /* num / den, Q14: < 4 << 14 */
+    return (int32_t)isqrt32(q << 14) << 1;
 }
 static void snd_scale(int32_t g)                /* XFX, EQ: their gain on what DLY and REV are kept from */
 {
