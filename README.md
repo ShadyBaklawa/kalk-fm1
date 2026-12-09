@@ -15,9 +15,10 @@ a white edge an accent, a hollow wedge an open hat; the selected lane glows. The
 while the remix plays. The pattern sits in the middle. Along the bottom the four knobs, K1 to K4 left to right as they
 sit on the panel: each one's name, value and a bar. Along the top the slot, where you are (or a message) and the tempo.
 
-> **Status: 0.2, untested on hardware.** Everything below runs and is tested on the host (the real firmware source,
-> compiled for a computer: sound, screen, keys, MIDI). The first install on an FM-1 is the test that is still missing.
-> Install at your own risk. The way back to the official firmware is always one install away (below).
+> **Status: 0.8.1, runs on a real FM-1.** Installed from the official V15 and from an earlier KALK, and back to V15
+> again; saves survive a power cycle; GLOBAL CPU about 32 %. Everything below is also tested on the host (the real
+> firmware source, compiled for a computer: sound, screen, keys, MIDI). Still a 0.x pre-release: the way back to the
+> official firmware is always one install away (below).
 
 ## Install
 
