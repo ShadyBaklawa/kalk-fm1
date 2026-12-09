@@ -1172,7 +1172,7 @@ static void app_main(void)
             char s[24];
             if (fm1_in.buttons & (1u << BTN_SEL)) {
                 if (playing) say("STOP TO LOAD");
-                else if (proj_load(set.slot)) {   /* an empty slot: the demo with the slot's own kit */
+                else if (fx_kept_ok = 0, proj_load(set.slot)) {   /* (SEL + FX's memory: the project before's) */   /* an empty slot: the demo with the slot's own kit */
                     proj_new(&P, set.slot);
                     put_s(put_s(s, "KIT "), KIT_NAME[set.slot % NKIT]); say(s); edit_pat = cur_pat = 0; next_pat = 0xFF;
                 }
