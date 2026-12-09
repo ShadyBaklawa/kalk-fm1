@@ -30,8 +30,8 @@ sit on the panel: each one's name, value and a bar. Along the top the slot, wher
 
 ## Install
 
-**The easy way:** on the [FM-1 Firmware Hub](https://thefirmwarehub.com), once KALK is listed there: press
-**Install** on its card, in **Chrome or Edge**, with the FM-1 on USB.
+**The easy way:** [KALK on the FM-1 Firmware Hub](https://thefirmwarehub.com/firmware/kalk/): press **Install**,
+in **Chrome or Edge**, with the FM-1 on USB. Every new release shows up there by itself.
 
 **The installer page:** `kalk-X.Y-installer.html` works opened from a file in **Chrome or Edge**: connect the FM-1 by
 USB, press **Install** and allow MIDI. The firmware is inside the page. Make one from a release's `.fwsc` with
