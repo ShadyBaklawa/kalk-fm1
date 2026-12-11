@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KALK: a beat composer for the M-VAVE FM-1</title>
+<meta name="description" content="KALK, a beat composer firmware for the M-VAVE FM-1 on a lime-slice screen. Listen to it, then install it from the FM-1 Firmware Hub.">
+<style>
+  :root { --off:#0a0a0a; --panel:#141a0c; --dark:#2a3a18; --grey:#9aa08a; --white:#e1e6d6;
+          --orange:#bef03c; --red:#dc78ff; --amber:#bef03c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--off); color: var(--white);
+         font: 15px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  img.banner { width: 100%; height: auto; display: block; image-rendering: pixelated; }
+  h2 { font-size: 13px; letter-spacing: .25em; color: var(--orange); text-transform: uppercase;
+       border-bottom: 2px solid var(--dark); padding-bottom: 6px; margin: 40px 0 16px; }
+  p.lead { color: var(--grey); margin: 18px 0; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+  a { color: var(--amber); }
+  .btn { display: inline-block; padding: 14px 22px; border: 3px solid var(--orange); color: var(--off);
+         background: var(--orange); text-decoration: none; letter-spacing: .2em; text-transform: uppercase;
+         font-weight: bold; }
+  .btn.ghost { background: transparent; color: var(--orange); }
+  .btn:hover { filter: brightness(1.15); }
+  .track { background: var(--panel); border: 2px solid var(--dark); border-left: 8px solid var(--orange);
+           padding: 14px 16px; margin: 0 0 14px; }
+  .track.red { border-left-color: var(--red); }
+  .track h3 { margin: 0; font-size: 14px; letter-spacing: .2em; text-transform: uppercase; }
+  .track .what { color: var(--grey); font-size: 13px; margin: 2px 0 10px; }
+  .wave { position: relative; cursor: pointer; border: 1px solid var(--dark); }
+  .wave img { width: 100%; height: 72px; display: block; }
+  .wave .head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--white); left: 0;
+                box-shadow: 0 0 6px var(--white); }
+  .wave .done { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: rgba(0,0,0,.45); }
+  .ctl { display: flex; gap: 12px; align-items: center; margin-top: 8px; color: var(--grey); font-size: 13px; }
+  .ctl button { background: none; border: 2px solid var(--amber); color: var(--amber); font: inherit;
+                padding: 4px 14px; cursor: pointer; letter-spacing: .15em; }
+  .live { display: block; margin: 0 auto; width: 320px; max-width: 100%; image-rendering: pixelated;
+          border: 2px solid var(--dark); }
+  footer { color: var(--grey); font-size: 12px; margin-top: 48px; border-top: 2px solid var(--dark); padding-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img class="banner" src="kalk-banner.png" alt="KALK: a beat composer for the M-VAVE FM-1">
+
+  <p class="lead">A beat composer for the M-VAVE FM-1, after the workflow of Native Instruments' Limelite
+    (Reaktor), on a lime-slice screen: five voices, eight dark / techno / glitch kits and random ones, 127 remixes, a gate
+    lane, an XY effect you can record, an animated crusher, a tape delay, a reverb and a perc that follows your drums'
+    pitch. Free GPL-3.0 firmware; every sound is synthesised here. An independent work: no code, samples or artwork of
+    Limelite are in it.</p>
+
+  <div class="row">
+    <a class="btn" href="https://thefirmwarehub.com/firmware/kalk/">Install from the Hub</a>
+    <a class="btn ghost" href="https://github.com/ShadyBaklawa/kalk-fm1#contents">Manual</a>
+    <a class="btn ghost" href="https://github.com/ShadyBaklawa/kalk-fm1">Source</a>
+  </div>
+
+  <h2>Listen</h2>
+  <p class="lead" style="margin-top:0">Every sound below is the firmware's own source, run on a computer and recorded
+    as the FM-1 sends it over USB. Nothing added afterwards.</p>
+
+  <div class="track" data-src="audio/showcase.mp3">
+    <h3>A minute of KALK</h3><div class="what">Patterns A to D, a remix held, XFX gate and flanger, delay throws.</div>
+    <div class="wave"><img src="audio/showcase.png" alt=""><div class="done"></div><div class="head"></div></div>
+    <div class="ctl"><button>PLAY</button><span class="t">0:00</span></div>
+  </div>
+  <div class="track red" data-src="audio/kits.mp3">
+    <h3>The 8 kits</h3><div class="what">CLASSIC, 909, DARK, RUMBLE, INDUSTR, ACID, GLITCH, LO-FI, then two random kits.</div>
+    <div class="wave"><img src="audio/kits.png" alt=""><div class="done"></div><div class="head"></div></div>
+    <div class="ctl"><button>PLAY</button><span class="t">0:00</span></div>
+  </div>
+  <div class="track" data-src="audio/torsion.mp3">
+    <h3>TORSION</h3><div class="what">The animated crusher: its presets two bars each, then TOR ANIM moving DRIVE and FOLD.</div>
+    <div class="wave"><img src="audio/torsion.png" alt=""><div class="done"></div><div class="head"></div></div>
+    <div class="ctl"><button>PLAY</button><span class="t">0:00</span></div>
+  </div>
+  <div class="track red" data-src="audio/xfxglitch.mp3">
+    <h3>Glitch XFX</h3><div class="what">CHOP, SLICE, FREEZE, SPIN, REFLEX and PITCH, about two bars each.</div>
+    <div class="wave"><img src="audio/xfxglitch.png" alt=""><div class="done"></div><div class="head"></div></div>
+    <div class="ctl"><button>PLAY</button><span class="t">0:00</span></div>
+  </div>
+  <div class="track" data-src="audio/glitch.mp3">
+    <h3>Glitch remix</h3><div class="what">The remix LFO pushing the playhead around, then the gate lane chopping the mix.</div>
+    <div class="wave"><img src="audio/glitch.png" alt=""><div class="done"></div><div class="head"></div></div>
+    <div class="ctl"><button>PLAY</button><span class="t">0:00</span></div>
+  </div>
+
+  <h2>The screen</h2>
+  <img class="live" src="kalk-live.gif" alt="The screen while it plays">
+
+  <h2>Install</h2>
+  <p class="lead" style="margin-top:0">On the <a href="https://thefirmwarehub.com/firmware/kalk/">FM-1 Firmware Hub</a>:
+    press Install in Chrome or Edge with the FM-1 on USB. Every new release shows up there by itself. The bare
+    <code>.fwsc</code> is on the <a href="https://github.com/ShadyBaklawa/kalk-fm1/releases/latest">latest release</a>.
+    If it does not start: hold OCT− while switching on (USB rescue). Back to stock: the Hub's <i>Back to official
+    V15</i>.</p>
+
+  <footer>KALK · GPL-3.0 · identity FM-1_846 · built on Dinghy, Felucca and SLOOP · sounds CC0 · Limelite and Reaktor
+    are Native Instruments' trademarks, named only to describe what inspired it.</footer>
+</div>
+<script>
+  let playing = null;
+  const fmt = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+  document.querySelectorAll(".track").forEach(tr => {
+    const a = new Audio(tr.dataset.src); a.preload = "none";
+    const btn = tr.querySelector("button"), head = tr.querySelector(".head"),
+          done = tr.querySelector(".done"), t = tr.querySelector(".t"), wave = tr.querySelector(".wave");
+    const draw = () => {
+      const f = a.duration ? a.currentTime / a.duration : 0;
+      head.style.left = done.style.width = (f * 100) + "%";
+      t.textContent = fmt(a.currentTime) + (a.duration ? " / " + fmt(a.duration) : "");
+      if (!a.paused) requestAnimationFrame(draw);
+    };
+    const go = () => { if (playing && playing !== a) playing.pause(); playing = a; a.play(); };
+    btn.onclick = () => a.paused ? go() : a.pause();
+    a.onplay = () => { btn.textContent = "STOP"; draw(); };
+    a.onpause = a.onended = () => { btn.textContent = "PLAY"; draw(); };
+    wave.onclick = e => {
+      const r = wave.getBoundingClientRect(), f = (e.clientX - r.left) / r.width;
+      const seek = () => { a.currentTime = f * a.duration; draw(); };
+      if (a.duration) seek(); else a.addEventListener("loadedmetadata", seek, { once: true });
+      go();
+    };
+  });
+</script>
+</body>
+</html>

@@ -1,4 +1,8 @@
+<p align="center"><img src="docs/brand/kalk-banner.png" alt="KALK in the firmware's own screen font and lime, the lime-slice screen as it plays, and the demo's sound as six traces in the lanes' colours" width="900"></p>
+
 # KALK
+
+<h3 align="center">⬇&nbsp; <a href="https://thefirmwarehub.com/firmware/kalk/">Install from the Firmware Hub</a> &nbsp;·&nbsp; 📖&nbsp; <a href="#contents">Read the manual</a> &nbsp;·&nbsp; 💾&nbsp; <a href="https://github.com/ShadyBaklawa/kalk-fm1/releases/latest/download/kalk.fwsc">Download the .fwsc</a> &nbsp;·&nbsp; 🔊&nbsp; <a href="https://shadybaklawa.github.io/kalk-fm1/">Listen</a></h3>
 
 **A beat composer for the M-VAVE FM-1**, after the workflow of Native Instruments' *Limelite* (Reaktor). Switch it
 on, press PLAY: four demo patterns (house, broken, electro, half time) and eight kits, ready to bend.
@@ -15,7 +19,9 @@ on, press PLAY: four demo patterns (house, broken, electro, half time) and eight
 *Kalk* is lime, the stone. KALK is an independent work: no code, samples or artwork of
 Limelite are in it. Every sound is synthesised here (CC0).
 
-<p align="center"><img src="docs/screen.png" width="240" alt="KALK's screen: a lime slice of six rings, one a lane, the pattern in the middle, the four knobs along the bottom"></p>
+<p align="center"><img src="docs/showcase/kalk-screens.png" alt="Twelve KALK screens from the real firmware: KICK and TIE sound pages, a kit, SEQ MAIN, a chain, the remix, the gate lane, XFX, recording motion, TORSION, TOR ANIM and PULP" width="900"></p>
+<p align="center"><img src="docs/showcase/kalk-live.gif" width="320" alt="KALK's screen while the showcase plays: patterns A to D, the slice turning, the peel purple while the remix plays"></p>
+<p align="center"><sub>Every screen above is the real firmware, run on a computer by <code>tools/make_showcase.py</code>.</sub></p>
 
 **The screen is a lime slice.** Six rings, one a lane: KICK outside, then SNARE, HAT, TIE, POD, MOD. Each ring is cut
 into as many wedges as its lane has steps, so a 5-step POD visibly turns against a 16-step kick. Lit wedges are steps,
@@ -27,6 +33,18 @@ sit on the panel: each one's name, value and a bar. Along the top the slot, wher
 > again; saves survive a power cycle; GLOBAL CPU about 32 %. Everything below is also tested on the host (the real
 > firmware source, compiled for a computer: sound, screen, keys, MIDI). Still a 0.x pre-release: the way back to the
 > official firmware is always one install away (below).
+>
+> **Coming in 0.9** (on `main`, not released or tested on an FM-1 yet): the [SEND page](#the-send-page-coming-in-09)
+> and **SEL + FX** (every effect off). They're marked *0.9* below. See [CHANGELOG.md](CHANGELOG.md).
+
+<p align="center"><img src="docs/signal-flow.png" alt="Signal flow: five voices (KICK, SNARE, HAT, TIE, POD), each WAV, envelope, filter, gain and pan (and, coming in 0.9, a SEND page) into the stereo mix; then PULP, the gate lane before the effects, TORSION, XFX, FILTER with FOLLOW, EQ, the delay, the reverb, OUT and the gate lane after the effects, to headphones and USB audio" width="900"></p>
+
+## Contents
+
+[Install](#install) · [The first five minutes](#the-first-five-minutes) · [The panel](#the-panel) ·
+[The voices](#the-voices) · [Kits](#kits) · [The sequence](#the-sequence) · [The effects](#the-effects) ·
+[MIDI](#midi) · [If something goes wrong](#if-something-goes-wrong) · [Build](#build) · [Credits](#credits) ·
+[Changes](CHANGELOG.md)
 
 ## Install
 
@@ -73,8 +91,8 @@ installer, or M-VAVE's official V15: the [FM-1 Firmware Hub](https://thefirmware
 | **PLAY** | start / stop. With MIDI clock (GLOBAL > SYNC MIDI): START / STOP from the clock, KALK follows its tempo and phase |
 | **REC** | XFX pages: record your K2 / K3 moves (X / Y) over 4 bars; XFX MOTION > PLAY plays them back. SEL + REC: forget it. Holding a lane key: clear that lane. REMIX page: NOW on / off |
 | **HOME** | the selected lane's SOUND page. **SEL + HOME**: a random kit (see below); **SEL + GLO**: swap back to the kit before |
-| **EDIT** | the selected lane's pages: SOUND, FILTER, SHAPE, MOD, EXTRA, SEND, LANE (again: next; SEL + EDIT: back) |
-| **FX** | the effects. Again: the next group (XFX, TORSION, FILTER, DELAY, REVERB, PULP, MASTER). **SEL + FX**: every effect off (each one's amount to 0, XFX motion off; the pattern, FILTER, EQ and OUT stay). Again, while they're all still off: back as they were |
+| **EDIT** | the selected lane's pages: SOUND, FILTER, SHAPE, MOD, EXTRA, SEND (*0.9*), LANE (again: next; SEL + EDIT: back) |
+| **FX** | the effects. Again: the next group (XFX, TORSION, FILTER, DELAY, REVERB, PULP, MASTER). **SEL + FX** (*0.9*): every effect off (each one's amount to 0, XFX motion off; the pattern, FILTER, EQ and OUT stay). Again, while they're all still off: back as they were |
 | **SEQ, ARP** | sequence, remix (again: next page; SEL + it: back). **GLO**: global, with the CPU meter |
 | **SELECT** | every page of the section, one by one. **K1-K4**: the four values along the bottom. **ALGORITHM**: tempo. **PRESETS**: the project slot (1-8) |
 | **SAVE** | save the project to the slot (stopped). **SEL + SAVE**: load it; an empty slot loads the demo with that slot's own kit |
@@ -127,12 +145,15 @@ Turn PRESETS to a slot and press SEL + SAVE: the top line names the kit.
 | 7 | GLITCH | GLTCHKK | GLTCHSN | GLTCHHT | GLTCHTN | GLTCH1 |
 | 8 | LO-FI | BOXKIK | STATIC | BITHAT | FMBELL2 | DATA |
 
+<p align="center"><img src="docs/showcase/kalk-kits.png" alt="The 8 starter kits as cards: each name, its slice, its five sounds in the lanes' colours, three seconds of it playing the demo and its spectrum" width="900"></p>
+<p align="center"><sub>Each card is the kit playing the demo in the real firmware (<code>tools/make_kits.py</code>).</sub></p>
+
 **SEL + HOME** rolls a random kit, playing or not: every voice gets a new WAV (half the time a sample), TUNE, DECAY,
 filter and its own four knobs, within ranges that keep it a drum kit. The levels, patterns, MOD lane, effects and
 EXTRA pages stay. **SEL + GLO** swaps back to the kit before the last roll (press it again to swap forward). Like any
 change, SAVE keeps it.
 
-### The EXTRA page (after MOD; then SEND, and TIE's and POD's LANE)
+### The EXTRA page (after MOD; then SEND in 0.9, and TIE's and POD's LANE)
 
 | | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
@@ -142,7 +163,9 @@ change, SAVE keeps it.
 
 At GRAIN OFF and SPEED 100 % the sample plays as before. A project saved by 0.2 or 0.3 loads with the EXTRA pages at rest.
 
-### The SEND page (after EXTRA; every voice)
+### The SEND page (coming in 0.9)
+
+On `main`, not in 0.8.1 yet. After EXTRA, on every voice:
 
 | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- |
@@ -177,7 +200,7 @@ off, so it sounds as it did.
 
 ## The effects
 
-The effects work on the whole mix (each voice has its own filter, SAT, pan, EXTRA page, and SEND page for how much of it TORSION, the delay and the reverb hear). FX's pages come in
+The effects work on the whole mix (each voice has its own filter, SAT, pan, EXTRA page, and, from 0.9, a SEND page for how much of it TORSION, the delay and the reverb hear). FX's pages come in
 seven groups, in the order you'd reach for them; FX jumps to the next group. On each effect's first
 page **K4 is how much of it, and 0 is off** (XFX MIX, TORSION BLEND, FOLLOW BEAT, DELAY SEND, REVERB SEND, PULP LEVEL).
 
@@ -240,6 +263,18 @@ Only the chosen XFX runs; SLICE, FREEZE and PITCH use REPEAT's buffer, so they c
 In (USB and the TRS jack), on CHAN (OMNI or 1-16): 36 kick, 38 / 40 snare, 42 / 44 closed hat, 46 open hat, 39 pod,
 48-72 tie (60 = its pitch); velocity 100 and up is an accent. Clock, START, CONTINUE, STOP with SYNC MIDI. Out (OUT ON):
 every hit as a note on channel 10 (or CHAN).
+
+## If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| No sound | Check ENV (mute) and LFO (solo) on the selected lane, and each effect's K4: on its first page 0 is off. With GLOBAL > SYNC MIDI, START and STOP come from the MIDI clock |
+| Too quiet or too loud | FX > MASTER > OUT: GAIN, and NORM (the maximiser) |
+| A kit you liked is gone | SEL + GLO right after a random kit swaps back. SAVE (stopped) keeps everything in the slot |
+| It drones on silence | TORSION's HOWL and SHRED presets can drone with nothing coming in: turn BLEND down or pick another preset |
+| The FM-1 doesn't start KALK | Switch off, hold **OCT-** and switch on (USB rescue), then install again from the Hub |
+| You want M-VAVE's firmware back | The Hub's *Back to official V15*. KALK's projects stay in their own area |
+| You want another community firmware | Go back to V15 first, then install it from its own page |
 
 ## Build
 
