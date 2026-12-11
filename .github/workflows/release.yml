@@ -22,3 +22,44 @@ jobs:
         if [ "$GITHUB_REF_TYPE" = tag ]; then ./build.sh --release "${GITHUB_REF_NAME#v}"; fi
       packages: build/kalk*.fwsc
       test: sh tests/run_host_tests.sh && sh tests/run_tests.sh
+
+  # The Listen page (GitHub Pages, Source: GitHub Actions), on every push to main: web/site, its sound from
+  # tools/make_listen.py, with the banner and the screen GIF. Until Pages is turned on in the repository's settings
+  # this job fails without failing the run.
+  pages:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir site
+          cp -r web/site/. site/
+          cp docs/brand/kalk-banner.png docs/showcase/kalk-live.gif site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  # A tag vX.Y: the release's notes from its section of CHANGELOG.md (tools/release_notes.py).
+  notes:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/release_notes.py "$GITHUB_REF_NAME" > notes.md
+          gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
