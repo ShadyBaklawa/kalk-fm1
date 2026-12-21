@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* KALK: SQUEEZE, what it does to the mix (kalk_seq.c: when, and the snare roll). In fx_render, before OUT:
+/* KALK: SQUEEZE, what it does to the mix (kalk_seq.c: when, and the snare roll). In fx_render, around OUT:
  *
  *   BUILD    RISE: a resonant high pass climbs (25 Hz to ~1.6 kHz) and band-passed noise swells with it
  *   GAP      silence, faded in 5 ms
@@ -24,13 +24,13 @@ static void qz_svf(svf_t *f, int32_t i8, uint32_t res)   /* between two of SVF_G
 
 static void squeeze(int32_t *b, uint32_t n)
 {
-    int32_t rise = P.qz[QZ_RISE], drop = P.qz[QZ_DROP], tmix, topen, bl, cl;
+    int32_t rise = P.qz[QZ_RISE], tmix, topen;
     uint32_t i, c;
     if (Z.drops != qz_drops) {                  /* the bar's first step: the impact */
         Z.drops = qz_drops;
-        if (drop) { Z.boom = Z.fall = Z.crash = ENV_ONE; Z.ph = 0; Z.lp[0] = Z.lp[1] = 0; }
+        if (P.qz[QZ_DROP]) { Z.boom = Z.fall = Z.crash = ENV_ONE; Z.ph = 0; Z.lp[0] = Z.lp[1] = 0; }
     }
-    if (qz_st < QZ_BUILD && !Z.mix && Z.open == 32767 && !Z.boom && !Z.crash) { Z.on = 0; return; }
+    if (qz_st < QZ_BUILD && !Z.mix && Z.open == 32767) { Z.on = 0; return; }
     if (!Z.on) for (c = 0; c < 2u; c++) { svf_reset(&Z.hp[c]); svf_reset(&Z.bp[c]); }
     Z.on = 1;
     if (qz_st == QZ_BUILD) {
@@ -45,9 +45,7 @@ static void squeeze(int32_t *b, uint32_t n)
         }
     tmix = qz_st == QZ_BUILD && rise ? 32767 : qz_st == QZ_GAP ? Z.mix : 0;
     topen = qz_st == QZ_GAP ? 0 : 32767;
-    bl = drop * 130; cl = drop * 120;
     for (i = 0; i < n; i++) {
-        int32_t nz[2];
         Z.mix += clampi(tmix - Z.mix, -1024, 1024);
         Z.open += clampi(topen - Z.open, -150, 1024);
         for (c = 0; c < 2u; c++) {
@@ -58,6 +56,17 @@ static void squeeze(int32_t *b, uint32_t n)
             }
             b[2u * i + c] = Z.open == 32767 ? x : MUL15(x, Z.open);
         }
+    }
+}
+
+/* the impact, after OUT: NORM would only turn the beat down to fit it; here it takes the room NORM leaves on top */
+static void squeeze_hit(int32_t *b, uint32_t n)
+{
+    int32_t vol = clampi((int32_t)P.fx[FX_GAIN] * P.fx[FX_GAIN] * 8, 0, 32767);   /* (GAIN, up to 1x) */
+    int32_t bl = MUL15((int32_t)P.qz[QZ_DROP] * 130, vol), cl = MUL15((int32_t)P.qz[QZ_DROP] * 200, vol), nz;
+    uint32_t i, c;
+    if (!Z.boom && !Z.crash) return;
+    for (i = 0; i < n; i++) {
         if (Z.boom) {
             int32_t s = MUL15(sin15(Z.ph), MUL15((int32_t)(Z.boom >> 15), bl));
             Z.ph += 3895660u + (uint32_t)(((uint64_t)Z.fall * 38956600u) >> 32);   /* 40 Hz, +100 Hz at first */
@@ -67,12 +76,14 @@ static void squeeze(int32_t *b, uint32_t n)
         }
         if (Z.crash) {
             for (c = 0; c < 2u; c++) {          /* white noise less its lows */
-                nz[c] = qz_noise();
-                Z.lp[c] += (nz[c] - Z.lp[c]) >> 2;
-                b[2u * i + c] += MUL15(nz[c] - Z.lp[c], MUL15((int32_t)(Z.crash >> 15), cl));
+                nz = qz_noise();
+                Z.lp[c] += (nz - Z.lp[c]) >> 2;
+                b[2u * i + c] += MUL15(nz - Z.lp[c], MUL15((int32_t)(Z.crash >> 15), cl));
             }
             Z.crash -= Z.crash >> 14;
             if (Z.crash < 1u << 17) Z.crash = 0;
         }
+        b[2u * i] = limit15(b[2u * i]);
+        b[2u * i + 1u] = limit15(b[2u * i + 1u]);
     }
 }

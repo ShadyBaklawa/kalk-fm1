@@ -985,5 +985,6 @@ static void fx_render(int32_t *b, uint32_t n)
     reverb(b, dry, n);
     squeeze(b, n);
     out_stage(b, n);
+    squeeze_hit(b, n);
     gate(b, n, GM_POST);
 }
