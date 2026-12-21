@@ -754,6 +754,10 @@ int main(void)
         if (memcmp(&t8, o.head, sizeof o.head)) same = 0;
         for (i = 0; i < NVOICE; i++) if (t8.snd[i][SN_CRUSH] || t8.snd[i][SN_TOR] != 127 || t8.snd[i][SN_DLY] != 127 || t8.snd[i][SN_REV] != 127) same = 0;
         check(same && t8.magic == PROJ_MAGIC, "a 0.8.1 project: all of it kept; every voice sends all, no CRUSH");
+        memset(t8.qz, 0, 4); proj_qz_fix(&t8);
+        check(!memcmp(t8.qz, QZ0, 4), "a project from before SQUEEZE (zeros there): its defaults, 4 BAR");
+        t8.qz[QZ_BARS] = 1; t8.qz[QZ_ROLL] = t8.qz[QZ_RISE] = t8.qz[QZ_DROP] = 0; proj_qz_fix(&t8);
+        check(t8.qz[QZ_BARS] == 1 && !t8.qz[QZ_ROLL] && !t8.qz[QZ_RISE] && !t8.qz[QZ_DROP], "SQUEEZE set to 1 BAR, all at 0: kept as saved");
     }
     printf(fails ? "FX TESTS FAILED (%d)\n" : "FX TESTS PASSED\n", fails);
     return fails != 0;

@@ -14,6 +14,10 @@ New
   with every voice sending all and CRUSH off.
 - **SEL + FX**: every effect off in one press (XFX, TORSION, delay, reverb and PULP to 0, XFX motion off); the pattern,
   FILTER, EQ and OUT stay. Again, while they're all still off: back as they were.
+- **SQUEEZE** (SEL + NOW): a build and a drop in one press. For 1, 2, 4 or 8 bars the snare rolls faster and a high pass
+  climbs under a swell of noise; the last beat is silent; then the beat drops back with a sub boom and a crash. SEL + NOW
+  again lets go. A pattern picked meanwhile waits for the drop. Its page is REMIX's fourth (BARS, ROLL, RISE, DROP).
+  Older projects load with it at 4 bars; it does nothing until you press it.
 
 Changed
 - SEL + FX no longer steps back an FX group; SELECT reaches every page.

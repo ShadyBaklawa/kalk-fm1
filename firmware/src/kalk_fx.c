@@ -939,6 +939,8 @@ static void snd_scale(int32_t g)                /* XFX, EQ: their gain on what D
     for (q = SB_D; q <= SB_R; q++) for (j = 0; j < 2u * 32u; j++) snd_def[q][j] = MUL15(snd_def[q][j], g);
 }
 
+#include "kalk_squeeze.c"
+
 static void fx_render(int32_t *b, uint32_t n)
 {
     int32_t dry[32];                            /* (n is BLK, 32) the mix before the delay, mono: the reverb's SEND */
@@ -981,6 +983,8 @@ static void fx_render(int32_t *b, uint32_t n)
         for (i = 0; i < n && i < 32u; i++) dry[i] = (b[2u * i] + b[2u * i + 1u]) >> 1;
     delay(b, n);
     reverb(b, dry, n);
+    squeeze(b, n);
     out_stage(b, n);
+    squeeze_hit(b, n);
     gate(b, n, GM_POST);
 }
