@@ -56,6 +56,9 @@ USB, press **Install** and allow MIDI. The firmware is inside the page. Make one
 `python3 tools/make_installer.py kalk-X.Y.fwsc X.Y kalk-X.Y-installer.html` (Python 3, nothing else to install).
 It's Felucca's web installer code, trimmed for KALK.
 
+**The newest test build** (from `main`, not a release, maybe not tested on an FM-1 yet):
+[shadybaklawa.github.io/kalk-fm1/test](https://shadybaklawa.github.io/kalk-fm1/test/), the same installer page.
+
 From a terminal instead: `pip install mido python-rtmidi`, then `python3 tools/fm1_install.py kalk-X.Y.fwsc`.
 
 If it does not start: hold **OCT-** while switching on (USB rescue), and install another firmware (Felucca's web
