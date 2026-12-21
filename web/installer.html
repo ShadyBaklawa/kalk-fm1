@@ -26,12 +26,16 @@
   details { margin-top: 24px; } summary { cursor: pointer; color: var(--dim); font-size: 13px; }
   pre { color: var(--dim); font-size: 12px; white-space: pre-wrap; }
   a { color: inherit; }
+  .test { background: #5a1a0a; color: #ffd9c8; border-left: 4px solid #ff6a1a; padding: 10px 12px; font-size: 14px; }
 </style>
 </head>
 <body>
 <main>
   <h1>KALK</h1>
   <p class="ver" id="ver"></p>
+  <p id="test" class="test" hidden><b>TEST BUILD, not yet tested on an FM-1.</b> Built automatically from the latest code
+    for hardware testing. The last release is on the
+    <a href="https://thefirmwarehub.com/firmware/kalk/" target="_blank" rel="noopener">FM-1 Firmware Hub</a>.</p>
   <ol>
     <li>Open this page in <b>Chrome or Edge</b> on a computer.</li>
     <li>Connect the FM-1 by USB (a data cable) and switch it on. Close other apps that use MIDI (editors, a DAW).</li>
@@ -70,6 +74,7 @@ const TEXT = {
 const say = (k, arg = "") => { $("status").textContent = (TEXT[k] ?? k) + arg; };
 const log = (s) => { $("log").textContent += s + "\n"; };
 $("ver").textContent = `${meta.version} · ${meta.product}`;
+if (meta.version.startsWith("test-")) $("test").hidden = false;
 let image = null, writing = false;
 window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = TEXT.leave; } });
 (async () => {
