@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* KALK's sequencer on its own: the RMX LFO (RMX2). A single kick on step 1: at depth 0 it plays where 0.2 played it;
+/* KALK's sequencer on its own: SQUEEZE (the roll, the silence, the drop, letting go) and the RMX LFO (RMX2). A single kick on step 1: at depth 0 it plays where 0.2 played it;
  * at depth D (any shape, any rate) every kick lands within D steps of step 1; the LANES mask keeps the others still.
  *   cc -O2 -Ifirmware/src -o build/host/seq_test tests/seq_test.c -lm && build/host/seq_test */
 #include <stdint.h>
@@ -41,6 +41,93 @@ static void play(uint32_t bars)
     seq_tick(32);
 }
 
+/* SQUEEZE: `ticks` more, the hits by 16th from gstep `from`; h[lane][16th] */
+static uint32_t sq_h[3][160];
+static void run_to(uint32_t step)               /* on to the start of gstep `step` */
+{
+    while (gstep < step) {
+        seq_tick(32);
+        while (hitq_r != hitq_w) {
+            uint32_t note = hitq[hitq_r++ % 32u];
+            if (gstep < 160u) sq_h[note == 36u ? 0 : note == 38u ? 1 : 2][gstep]++;
+        }
+    }
+}
+static uint32_t sum(uint32_t l, uint32_t a, uint32_t b) { uint32_t n = 0; while (a < b) n += sq_h[l][a++]; return n; }
+static void sq_start(uint32_t bars, uint32_t press)   /* play, SEL + NOW during step `press` */
+{
+    memset(sq_h, 0, sizeof sq_h);
+    hitq_r = hitq_w = 0;
+    P.qz[QZ_BARS] = (uint8_t)bars; P.qz[QZ_ROLL] = P.qz[QZ_RISE] = P.qz[QZ_DROP] = 100;
+    stop_req = 1; seq_tick(32);
+    play_req = 1; seq_tick(32);
+    hitq_r = hitq_w; sq_h[0][0] = P.main[0][0][0] & ST_ON;
+    run_to(press);
+    qz_req = 1;
+}
+static void squeeze_tests(void)
+{
+    static project_t was;
+    uint32_t i, b, ok = 1, d0;
+    for (i = 0; i < 16u; i += 4u) { P.main[0][0][i] = P.main[1][0][i] = ST_ON; P.main[0][2][i + 2u] = ST_ON; }
+    P.main[0][0][1] = 0;
+    P.main[1][0][2] = ST_ON;                    /* (B: known by its extra kick on step 3) */
+    was = P;
+    sq_start(3, 5);                             /* 4 bars, pressed on step 6: bars 2..5, the drop on bar 6 */
+    memcpy(was.qz, P.qz, 4);
+    d0 = qz_drops;
+    run_to(16);
+    check(sum(1, 0, 16) == 2u, "SQUEEZE: until the next bar the pattern plays on");
+    run_to(79); i = qz_st;
+    run_to(96);
+    check(sum(1, 16, 32) == 4u && sum(1, 32, 48) == 8u && sum(1, 48, 64) == 16u && sum(1, 64, 76) == 24u,
+          "SQUEEZE 4 BAR: the roll is 1/4, 1/8, 1/16, then 1/32");
+    check(sum(0, 16, 76) == 15u && i == QZ_GAP && !(sum(0, 76, 80) + sum(1, 76, 80) + sum(2, 76, 80)),
+          "SQUEEZE: the kick goes on; the last beat: not a hit");
+    check(qz_st == QZ_OFF && (uint8_t)(qz_drops - d0) == 1u && sq_h[0][80] == 1u && sum(0, 80, 96) == 4u && sum(1, 80, 96) == 2u,
+          "SQUEEZE: the drop on the one, the pattern as it was");
+    check(!memcmp(&was, &P, sizeof P), "SQUEEZE: the project not touched");
+    for (b = 1; b <= 4u; b++) {                 /* every length ends where it should */
+        d0 = qz_drops; sq_start(b, 5);
+        run_to(16u + (16u << (b - 1u)) - 1u); ok &= qz_drops == (uint8_t)d0 && qz_st == QZ_GAP;
+        run_to(16u + (16u << (b - 1u)) + 1u); ok &= qz_drops == (uint8_t)(d0 + 1u) && qz_st == QZ_OFF;
+    }
+    check(ok, "SQUEEZE 1, 2, 4, 8 BAR: silent to the last step, then the drop");
+    for (ok = 1, i = 1; i <= 16u; i++) {        /* any LEN: no hang, a drop */
+        P.len = (uint8_t)i; d0 = qz_drops; sq_start(2, 1); run_to(1u + 4u * i); ok &= qz_drops == (uint8_t)(d0 + 1u);
+    }
+    P.len = 16;
+    check(ok, "SQUEEZE at every LEN 1..16: it drops");
+    sq_start(3, 5); d0 = qz_drops; run_to(40); qz_req = 1; run_to(64);
+    check(qz_st == QZ_OFF && qz_drops == (uint8_t)d0 && sum(1, 48, 64) == 2u, "SQUEEZE again: let go at once, the snare's own steps back, no drop");
+    sq_start(3, 5); run_to(40); stop_req = 1; seq_tick(32);
+    check(qz_st == QZ_OFF, "SQUEEZE: STOP ends it");
+    sq_start(2, 5); run_to(20); next_pat = 1; run_to(33); ok = cur_pat == 0u; run_to(49);
+    check(ok && cur_pat == 1u, "SQUEEZE: a pattern picked meanwhile comes in on the drop");
+    stop_req = 1; seq_tick(32); cur_pat = 0;
+    P.mute = 1u << L_SNARE; sq_start(1, 5); run_to(32);
+    check(!sum(1, 0, 32), "SQUEEZE: a muted snare doesn't roll");
+    P.mute = 0;
+    sq_start(1, 5); P.qz[QZ_ROLL] = 0; P.qz[QZ_DROP] = 0; run_to(33);
+    check(sum(1, 16, 32) == 2u && sum(0, 16, 32) == 4u, "SQUEEZE ROLL 0, DROP 0: the pattern's own snare, no silence");
+    P.qz[QZ_ROLL] = 100;
+    stop_req = 1; seq_tick(32); hitq_r = hitq_w; memset(sq_h, 0, sizeof sq_h);
+    play_req = 1; qz_req = 1; seq_tick(32);
+    check(qz_st == QZ_BUILD, "SQUEEZE from stopped: the first bar is the build");
+    stop_req = 1; seq_tick(32);
+    {   /* a MIDI clock at 150 BPM, KALK's own tempo 120: it follows, and still drops on the one */
+        uint32_t t;
+        ext_clk = 0; ext_lock = 1; d0 = qz_drops; sq_start(2, 0);
+        for (i = t = 0; gstep < 49u && t < 20000u; t++) {
+            ext_clk = (uint32_t)((uint64_t)t * 32u * 6u / 4410u);
+            seq_tick(32);
+            if (!i && qz_drops != (uint8_t)d0) i = gstep;
+        }
+        check(i == 48u, "SQUEEZE on a MIDI clock: the drop on the bar");
+        ext_lock = 0; stop_req = 1; seq_tick(32);
+    }
+}
+
 int main(void)
 {
     uint32_t i, d, sh, rt;
@@ -80,6 +167,8 @@ int main(void)
         for (i = 0; i < nh[1]; i++) still &= (hits[1][i] % 16u == 4u || hits[1][i] % 16u == 12u);
         check(still && nh[1] == 16u, "RMX LFO: LANES leaves the other lanes where they are");
     }
+    P.r2depth = 0; P.rlanes = 7;
+    squeeze_tests();
     printf(fails ? "SEQ TESTS FAILED (%d)\n" : "SEQ TESTS PASSED\n", fails);
     return fails != 0;
 }

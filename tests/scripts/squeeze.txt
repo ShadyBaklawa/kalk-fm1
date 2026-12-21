@@ -1,0 +1,26 @@
+# SQUEEZE (v0.9): two bars of A, SEL + NOW: four bars of build (the roll, the climb, the beats counted down in the
+# slice), a beat of silence, the drop. Then once more, let go half way. tests/kalk_squeeze_check.sh measures it
+100 btn 12
+2500 btndown 3
+2550 keys 0x2000000
+2600 keys 0
+2650 btnup 3
+3800 shot
+8000 shot
+11000 shot
+11500 shot
+11900 shot
+15000 btndown 3
+15050 keys 0x2000000
+15100 keys 0
+15150 btnup 3
+18000 btndown 3
+18050 keys 0x2000000
+18100 keys 0
+18150 btnup 3
+19000 btn 10
+19050 btn 10
+19100 btn 10
+19150 btn 10
+19500 shot
+21500 end

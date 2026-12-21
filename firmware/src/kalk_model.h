@@ -82,8 +82,8 @@ typedef struct {
     /* (after 0.2) */
     uint8_t gate[NSTEP];                        /* the GATE lane: ST_ON = cut the sound on this step */
     uint8_t gmode, grate, gdepth, gsmooth;      /* OFF / PRE (before the effects) / POST; 1/8 1/16 1/32; how much; ramp */
-    uint8_t r2depth, r2rate, r2shape, r2pad;    /* RMX LFO: steps it pushes the play position, its cycle, its shape */
-    uint8_t pad[3];
+    uint8_t r2depth, r2rate, r2shape;           /* RMX LFO: steps it pushes the play position, its cycle, its shape */
+    uint8_t qz[4];                              /* SQUEEZE (QZ_...). Spare until 0.9, always 0: BARS 0 says "never set" */
     /* (after 0.3) */
     uint8_t vx[NVOICE][4];                      /* each voice's EXTRA page: kick, snare GRAIN; hat 808; tie FM ENV */
     uint8_t fx2[NFX2];                          /* more effects: FOLLOW (the beat-following low pass), PULP */
@@ -94,6 +94,15 @@ typedef struct {
     uint32_t magic;                             /* PROJ_MAGIC: a valid project */
 } project_t;
 enum { GM_OFF, GM_PRE, GM_POST };
+enum { QZ_BARS, QZ_ROLL, QZ_RISE, QZ_DROP };    /* SQUEEZE: 1..4 = 1 2 4 8 bars; the roll, the sweep, the gap and the impact */
+static const uint8_t QZ0[4] = {3, 100, 100, 100};
+/* a project from before SQUEEZE has zeros there: its defaults (nothing sounds until SEL + NOW) */
+static void proj_qz_fix(project_t *t)
+{
+    uint32_t i;
+    if (t->qz[QZ_BARS] >= 1u && t->qz[QZ_BARS] <= 4u) return;
+    for (i = 0; i < 4u; i++) t->qz[i] = QZ0[i];
+}
 enum { R2_SINE, R2_TRI, R2_SAWUP, R2_SAWDN, R2_SQUARE, R2_RANDOM, R2_DRUNK, NR2 };
 #define PROJ_MAGIC 0x4B4C4B31u                  /* "1KLK" */
 _Static_assert(sizeof(project_t) < 4000u, "a project is one blob");

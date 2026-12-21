@@ -5,7 +5,7 @@
  *   KEYS   white: the 16 steps of the selected lane (tap: on / off; hold: accent; SEL + tap on HAT: open hat)
  *          black: F#3 KICK  G#3 SNARE  A#3 HAT  C#4 TIE  D#4 POD  F#4 MOD  (select; stopped: play it)
  *                 G#4 A  A#4 B  C#5 C  D#5 D  (the pattern: queued to the bar; hold one and press another: copy)
- *                 F#5 NOW (the remix, while held)
+ *                 F#5 NOW (the remix, while held)   SEL + NOW: SQUEEZE (a build, a silence, the drop; again: let go)
  *   PLAY   start / stop          REC   XFX page: record the pad's motion; holding a lane key: clear that lane
  *   HOME / EDIT  the selected lane's sound    FX  effects    SEQ  sequence    ARP  remix    GLO  global
  *   SEL + FX  every effect off, the pattern kept (again, while all still off: back as they were)
@@ -88,6 +88,7 @@ static void proj_default(project_t *p)
     p->remix = 37; p->rfreq = 2; p->rshift = 0; p->rlanes = 7;
     p->gmode = GM_OFF; p->grate = 1; p->gdepth = 127; p->gsmooth = 32;   /* the GATE: off, 1/16, full, a soft edge */
     p->r2depth = 0; p->r2rate = 2; p->r2shape = R2_SINE;               /* the RMX LFO: off (depth 0), 1 bar, sine */
+    proj_qz_fix(p);                             /* SQUEEZE: 4 bars */
     p->bpm = 124;
     for (a = 0; a < NVOICE; a++) for (l = 0; l < NVP; l++) p->vp[a][l] = VP_DEFAULT[a][l];
     for (l = 0; l < NFX; l++) p->fx[l] = FX0[l];
@@ -173,7 +174,7 @@ static struct { uint8_t slot, ch, out, sync; uint32_t magic; } set;
 enum { K_VP, K_FX, K_SQ, K_GL, K_SL, K_VX, K_F2, K_TOR, K_SN, K_NONE };   /* (after 0.3: EXTRA pages, fx2[], TORSION; an empty knob) */          /* voice, effects, sequence, global, the selected second-window lane */
 enum { SQ_LEN, SQ_START, SQ_SWING, SQ_HALF, SQ_TLEN, SQ_PLEN, SQ_MLEN, SQ_STRETCH, SQ_CHAIN, SQ_SLOT, SQ_CPAT, SQ_BPM,
        SQ_RMX, SQ_RFREQ, SQ_RSHIFT, SQ_RLANES, SQ_R2DEPTH, SQ_R2RATE, SQ_R2SHAPE, SQ_GMODE, SQ_GRATE, SQ_GDEPTH,
-       SQ_GSMOOTH, NSQ };
+       SQ_GSMOOTH, SQ_QBARS, SQ_QROLL, SQ_QRISE, SQ_QDROP, NSQ };
 enum { GL_BPM, GL_CH, GL_OUT, GL_SYNC };
 enum { SL_LEN, SL_STRETCH };
 enum { F_WAV, F_NUM, F_SEMI, F_MS, F_HZ, F_LIST, F_PAN, F_BIP, F_PLUS1, F_PCT, F_TICKS, F_MASK3, F_CHAIN, F_PAT, F_OMNI, F_LEN, F_RT, F_SPEED, F_GMS, F_OFFN, F_FMS, F_AUTOMS, F_BITS, F_SRATE, F_XFX };
@@ -200,7 +201,8 @@ static const char *const FX_NAMES[NFX] = {
     "FREQ", "RES", "FILT", "LO CUT", "LFO", "DMOD", "FM", "INVERT"};
 static const char *const SQ_NAMES[NSQ] = {"LEN", "START", "SWING", "HALF", "TIE LN", "POD LN", "MOD LN", "STRTCH",
                                          "CHAIN", "SLOT", "PATT", "BPM", "REMIX", "EVERY", "SHIFT", "LANES",
-                                          "DEPTH", "RATE", "SHAPE", "GATE", "RATE", "DEPTH", "SMOOTH"};
+                                          "DEPTH", "RATE", "SHAPE", "GATE", "RATE", "DEPTH", "SMOOTH",
+                                          "BARS", "ROLL", "RISE", "DROP"};
 static const char *const GL_NAMES[4] = {"BPM", "CHAN", "OUT", "SYNC"};
 
 static const char *const L_FILT[] = {"LP", "BP", "HP"};
@@ -212,6 +214,7 @@ static const char *const L_MODFX[] = {"OFF", "GATE", "MIX", "X"};
 static const char *const L_OFFON[] = {"OFF", "ON"};
 static const char *const L_R2RATE[] = {"1/4 BAR", "1/2 BAR", "1 BAR", "2 BAR", "4 BAR", "8 BAR"};
 static const char *const L_R2SHAPE[NR2] = {"SINE", "TRI", "SAW UP", "SAW DN", "SQUARE", "RANDOM", "DRUNK"};
+static const char *const L_QBARS[] = {"", "1 BAR", "2 BAR", "4 BAR", "8 BAR"};
 static const char *const L_GMODE[] = {"OFF", "PRE FX", "POST FX"};
 static const char *const L_HATMODE[] = {"NOISE", "808"};
 static const char *const L_TPRE[] = {"CUSTOM", "WARM", "LO-FI", "RADIO", "HOWL", "GRID", "RUBBER", "SHRED", "GHOST"};
@@ -290,12 +293,16 @@ static const pref_t PG_SEQ[3][4] = {
     {{K_SQ, SQ_CHAIN}, {K_SQ, SQ_SLOT}, {K_SQ, SQ_CPAT}, {K_SQ, SQ_BPM}},
 };
 static const char *const PG_SEQ_T[3] = {"MAIN", "LANES", "CHAIN"};
-static const pref_t PG_RMX[3][4] = {
+#define NPG_RMX 4u
+#define PG_GATE 2u
+#define PG_SQUEEZE 3u
+static const pref_t PG_RMX[NPG_RMX][4] = {
     {{K_SQ, SQ_RMX}, {K_SQ, SQ_RFREQ}, {K_SQ, SQ_RSHIFT}, {K_SQ, SQ_RLANES}},
     {{K_SQ, SQ_R2DEPTH}, {K_SQ, SQ_R2RATE}, {K_SQ, SQ_R2SHAPE}, {K_SQ, SQ_RLANES}},
     {{K_SQ, SQ_GMODE}, {K_SQ, SQ_GRATE}, {K_SQ, SQ_GDEPTH}, {K_SQ, SQ_GSMOOTH}},
+    {{K_SQ, SQ_QBARS}, {K_SQ, SQ_QROLL}, {K_SQ, SQ_QRISE}, {K_SQ, SQ_QDROP}},
 };
-static const char *const PG_RMX_T[3] = {"", "LFO", "GATE"};
+static const char *const PG_RMX_T[NPG_RMX] = {"", "LFO", "GATE", "SQUEEZE"};
 /* the REMIX section's GATE page: the white keys are the gate's steps, the inner ring shows them */
 static int gate_edit(void);
 /* the SEND page (after 0.8.1): CRUSH on the voice's own sound; how much of it TORSION, the delay and the reverb hear */
@@ -310,7 +317,7 @@ static uint32_t npages(void)
     case SEC_VOICE: return sel_lane == L_MOD ? 1u : (sel_lane >= L_TIE ? 6u : 5u) + VX_ON[voice_of_lane()];   /* (+ SEND) */
     case SEC_FX: return NPG_FX;
     case SEC_SEQ: return 3u;
-    case SEC_RMX: return 3u;
+    case SEC_RMX: return NPG_RMX;
     default: return 1u;
     }
 }
@@ -416,6 +423,8 @@ static pval_t pval(pref_t r)
         case SQ_GRATE: v.p = &P.grate; v.max = 2; v.fmt = F_LIST; v.list = L_GRATE; break;
         case SQ_GDEPTH: v.p = &P.gdepth; break;
         case SQ_GSMOOTH: v.p = &P.gsmooth; break;
+        case SQ_QBARS: v.p = &P.qz[QZ_BARS]; v.min = 1; v.max = 4; v.fmt = F_LIST; v.list = L_QBARS; break;
+        case SQ_QROLL: case SQ_QRISE: case SQ_QDROP: v.p = &P.qz[QZ_ROLL + (r.idx - SQ_QROLL)]; v.fmt = F_OFFN; break;
         }
         break;
     case K_GL:
@@ -594,7 +603,7 @@ static void say(const char *s) { put_s(msg, s); msg_until = fm1_ms + 1400u; }
 
 
 static uint8_t *lane_step(uint32_t l, uint32_t s) { return l < NMAIN ? &P.main[edit_pat][l][s] : &P.sec[l - NMAIN][s]; }
-static int gate_edit(void) { return section == SEC_RMX && page[SEC_RMX] % 3u == 2u; }
+static int gate_edit(void) { return section == SEC_RMX && page[SEC_RMX] % NPG_RMX == PG_GATE; }
 static int anim_edit(void) { return section == SEC_FX && page[SEC_FX] % NPG_FX == PG_TOR_ANIM; }   /* TOR ANIM */
 static uint32_t anim_mask(void) { return P.tor[T_ANIM_LO] | (uint32_t)P.tor[T_ANIM_HI] << 8; }
 static uint32_t gate_pos(void)                  /* the GATE's step now (as kalk_fx.c's gate() finds it) */
@@ -627,6 +636,53 @@ static uint16_t col_mix(uint16_t c, uint16_t d, uint32_t pct)   /* pct of d */
     uint32_t g = (((c >> 5) & 63u) * (100u - pct) + ((d >> 5) & 63u) * pct) / 100u;
     uint32_t b = ((c & 31u) * (100u - pct) + (d & 31u) * pct) / 100u;
     return (uint16_t)(r << 11 | g << 5 | b);
+}
+
+static void cv_circle(int32_t cx, int32_t cy, int32_t r, uint16_t c, int fill)
+{
+    int32_t x, y;
+    for (y = -r; y <= r; y++)
+        for (x = -r; x <= r; x++) {
+            int32_t d = x * x + y * y;
+            if (d <= r * r + r && (fill || d >= r * r - r)) cv_pset(cx + x, cy + y, c);
+        }
+}
+
+/* SQUEEZE on the screen: the slice squashed flat as the build goes, its peel from green to red, juice running out of
+ * it, the beats left in its core; in the silence it is a sliver; on the drop it is whole again and the juice flies */
+#define QZ_BURST 600u                           /* ms the juice flies */
+static uint8_t qz_shown;                        /* the drops the screen has seen */
+static uint32_t qz_t0;                          /* when it saw the last one */
+static int qz_flying(void) { return fm1_ms - qz_t0 < QZ_BURST && qz_t0; }
+static uint32_t qz_pct(void)                    /* how squeezed: 0..100 */
+{
+    uint32_t t = qz_total, s = qz_step + 1u;
+    return qz_st < QZ_BUILD || !t ? 0u : s >= t ? 100u : s * 100u / t;
+}
+static uint32_t qz_sig(void)
+{
+    return qz_st * 3u + (qz_st >= QZ_BUILD ? qz_step * 5u + qz_total * 1031u : 0u) + (qz_flying() ? (fm1_ms - qz_t0) / 50u * 4099u + 77u : 0u);
+}
+static void qz_juice(void)
+{
+    uint32_t i;
+    if (qz_flying()) {                          /* the drop: out from the peel, all round, smaller as they go */
+        uint32_t t = fm1_ms - qz_t0;
+        for (i = 0; i < 28u; i++) {
+            uint32_t h = thash(i + 1u), ph = i * (0xFFFFFFFFu / 28u) + (h >> 6);
+            int32_t r = 90 + (int32_t)(t * (30u + (h & 63u)) / QZ_BURST), sz = 5 - (int32_t)(t * 5u / QZ_BURST) - (int32_t)(h >> 8 & 1u);
+            int32_t x = 120 + MUL15(sin15(ph), r), y = (int32_t)SCR_CY - MUL15(sin15(ph + 0x40000000u), r);
+            if (sz > 0 && y > 18 && y < KNOB_Y - 4) cv_circle(x, y, sz, (h & 512u) ? C_LIME : RGB(250, 255, 170), 1);
+        }
+    } else if (qz_st == QZ_BUILD) {             /* the build: drops fall from under it, more and more */
+        uint32_t p = qz_pct(), nd = p / 9u;
+        for (i = 0; i < nd; i++) {
+            uint32_t h = thash(i + 77u);
+            int32_t x = 60 + (int32_t)(h % 121u), top = (int32_t)SCR_CY + 88 - (int32_t)p / 3;
+            int32_t y = top - (x > 120 ? x - 120 : 120 - x) / 5 + (int32_t)((qz_step * 9u + (h >> 8)) % (24u + p / 4u));
+            if (y < KNOB_Y - 5) cv_circle(x, y, 2 + (int32_t)(h >> 20 & 1u), C_LIME, 1);
+        }
+    }
 }
 
 static int8_t held_step = -1;                   /* a white key held on tie / pod / mod: K1 edits it */
@@ -663,15 +719,6 @@ static void anim_grid(void)
 /* the slice's core: a drummer at his kit (our own drawing, after the spirit of LIME.lite's panel). Playing, he hits
  * what the pattern plays on this 16th: the kick drum lights, the left stick comes down on the snare, the right on the
  * hat (an open hat opens its cymbals); stopped, the sticks are up */
-static void cv_circle(int32_t cx, int32_t cy, int32_t r, uint16_t c, int fill)
-{
-    int32_t x, y;
-    for (y = -r; y <= r; y++)
-        for (x = -r; x <= r; x++) {
-            int32_t d = x * x + y * y;
-            if (d <= r * r + r && (fill || d >= r * r - r)) cv_pset(cx + x, cy + y, c);
-        }
-}
 static void draw_drummer(int32_t ox, int32_t oy)
 {
     uint32_t kick = 0, snare = 0, hat = 0, open = 0;
@@ -720,6 +767,19 @@ static void draw_screen(void)
     uint16_t pith_edge = swap16(RGB(90, 120, 40)), tint = section == SEC_VOICE ? LANE_COL[sel_lane] : C_LIME;
     const pref_t *r = page_refs();
     char a[40], b[24];
+    static uint8_t sqx[120], sqy[120];          /* a pixel's place in the unsqueezed slice */
+    uint32_t qp = qz_pct();
+    if (qp) {                                   /* SQUEEZE: flatter and wider: 30 % down, 25 % out; the silence: a sliver */
+        uint32_t fy = qz_st == QZ_GAP ? 1500u : 256u + qp * 110u / 100u, fx = 256u - qp * 51u / 100u;
+        for (s = 0; s < 120u; s++) {
+            uint32_t v = (s * fy + fy / 2u) >> 8;
+            sqy[s] = (uint8_t)(v > 119u ? 119u : v);
+            sqx[s] = (uint8_t)((s * fx + fx / 2u) >> 8);
+        }
+        peel = swap16(col_mix(RGB(60, 130, 30), RGB(255, 40, 20), qp));
+        hand = 0xFFFFu;
+    }
+    if (qz_flying()) peel = swap16(C_LIME);
 
     /* ---- the wedges' colours, once */
     for (l = 0; l < NLANE; l++) {
@@ -776,11 +836,15 @@ static void draw_screen(void)
         uint32_t y0 = strip * 80u, y, x;
         cv_begin(240, 80, C_BLACK);
         for (y = y0; y < y0 + 80u && !anim_edit(); y++) {
-            uint32_t ay = y < SCR_CY ? SCR_CY - 1u - y : y - SCR_CY, sy = (2u * ay + 1u) * (2u * ay + 1u);
+            uint32_t ay = y < SCR_CY ? SCR_CY - 1u - y : y - SCR_CY, sy;
             uint16_t *row = cv_px + (y - y0) * 240u;
+            if (qp && ay < 120u) ay = sqy[ay];
+            sy = (2u * ay + 1u) * (2u * ay + 1u);
             if (sy >= R2(R_PEEL)) continue;
             for (x = 0; x < 240u; x++) {
-                uint32_t ax = x < 120u ? 119u - x : x - 120u, d2 = (2u * ax + 1u) * (2u * ax + 1u) + sy, q, ang, k;
+                uint32_t ax = x < 120u ? 119u - x : x - 120u, d2, q, ang, k;
+                if (qp) ax = sqx[ax];
+                d2 = (2u * ax + 1u) * (2u * ax + 1u) + sy;
                 if (d2 >= R2(R_PEEL)) continue;
                 q = ANG_Q[ay * 120u + ax];
                 ang = x >= 120u ? (y < SCR_CY ? q : 2048u - q) : (y < SCR_CY ? 4095u - q : 2048u + q);   /* 0..4095 from 12 o'clock */
@@ -804,6 +868,7 @@ static void draw_screen(void)
         }
         cv_oy = -(int32_t)y0;                   /* the texts in screen coordinates, clipped to this strip */
         if (anim_edit()) anim_grid();
+        else qz_juice();
         /* the knobs */
         {
             uint32_t k;
@@ -845,6 +910,10 @@ static void draw_screen(void)
             if (anim_edit()) ;
             else if (held_step >= 0 && sel_lane >= L_TIE)   /* a held step's value: big, as before */
                 cv_text(120 - text_w(&FONT_L, a) / 2, (int32_t)SCR_CY - 21, &FONT_L, a, LANE_COL[sel_lane]);
+            else if (qz_st == QZ_BUILD) {       /* SQUEEZE: the beats left */
+                put_u(a, (qz_total - qz_step + 3u) / 4u);
+                cv_text(120 - text_w(&FONT_L, a) / 2, (int32_t)SCR_CY - 21, &FONT_L, a, col_mix(C_LIME, RGB(255, 60, 40), qp));
+            } else if (qz_st == QZ_GAP) ;       /* (the silence) */
             else {                              /* the drummer, the pattern (and the chain) under him */
                 draw_drummer(120, (int32_t)SCR_CY);
                 if (P.chain_len >= 2u) {
@@ -925,9 +994,10 @@ static int8_t black_pat(uint32_t k) { return k == BK_A ? 0 : k == BK_B ? 1 : k =
 static int8_t step_key(uint32_t s) { uint32_t k; for (k = 0; k < NKEY; k++) if (KEY_STEP[k] == (int8_t)s) return (int8_t)k; return -1; }
 
 static uint32_t key_t0[NKEY];
-static uint8_t key_long[NKEY], key_off[NKEY];
+static uint8_t key_long[NKEY], key_off[NKEY], now_sq;   /* (now_sq: NOW went down with SEL: it is no remix) */
 static int8_t last_val[NSEC] = {0, 0, 8};
 static uint8_t proj_dirty;
+static uint32_t ext_run;                        /* START came from the MIDI clock */
 
 /* SEL + FX: every effect off at once (each one's K4 amount to 0, the XFX motion off), the pattern kept. Pressed again
  * while they are all still off: back as they were. (FILTER, EQ and OUT are the sound, not effects: they stay.) */
@@ -947,6 +1017,15 @@ static void fx_all_off(void)
         fx_kept_ok = on != 0; say("FX OFF");
     }
     proj_dirty = 1;
+}
+
+/* SEL + NOW (or REC on its page): SQUEEZE. Playing: from the next bar; again: let it go, the beat comes straight back.
+ * Stopped: start with it */
+static void squeeze_press(void)
+{
+    if (!playing) { ext_run = 0; play_req = 1; qz_req = 1; say("SQUEEZE"); return; }
+    say(qz_st ? "LET GO" : "SQUEEZE");
+    qz_req = 1;
 }
 
 static void step_down(uint32_t s)
@@ -1021,7 +1100,7 @@ static void select_pattern(uint32_t p)
 }
 
 /* ======================================================================== MIDI, tempo, storage */
-static uint32_t clk_n, clk_t0, ext_x10, ext_last, ext_run;
+static uint32_t clk_n, clk_t0, ext_x10, ext_last;
 static void set_tempo(void)
 {
     uint32_t x10 = (set.sync && ext_x10 && fm1_ms - ext_last < 500u) ? ext_x10 : (uint32_t)P.bpm * 10u;
@@ -1065,7 +1144,7 @@ static void midi_in(void)
 }
 static void app_idle(void) { if (idle_ok) midi_in(); }
 
-static int proj_load(uint32_t slot)
+static int proj_read(uint32_t slot)
 {
     static project_t t;
     static project02_t o;
@@ -1087,6 +1166,12 @@ static int proj_load(uint32_t slot)
     proj_default(&t);
     proj_upgrade02(&t, &o);
     P = t;
+    return 0;
+}
+static int proj_load(uint32_t slot)             /* whichever version saved it: SQUEEZE's settings, if it had none */
+{
+    if (proj_read(slot)) return -1;
+    proj_qz_fix(&P);
     return 0;
 }
 
@@ -1173,12 +1258,15 @@ static void app_main(void)
                     sel_lane = (uint8_t)l;   /* (the page stays: HOME / EDIT for its sound) */
                     if (!playing && l != L_MOD) trig_push(l, 0, 0);   /* stopped: hear it */
                 } else if (black_pat(k) >= 0) select_pattern((uint32_t)black_pat(k));
-                else if (k == BK_NOW) now_held = 1;
+                else if (k == BK_NOW) {
+                    now_sq = (uint8_t)((fm1_in.buttons >> BTN_SEL) & 1u);
+                    if (now_sq) squeeze_press(); else now_held = 1;
+                }
             }
             if ((keys >> k & 1u) && s >= 0) step_hold((uint32_t)s);
             if (up >> k & 1u) {
                 if (s >= 0) step_up((uint32_t)s);
-                else if (k == BK_NOW) now_held = 0;
+                else if (k == BK_NOW) { if (!now_sq) now_held = 0; now_sq = 0; }
                 else if (black_pat(k) >= 0 && (uint8_t)black_pat(k) == pat_held) pat_held = 0xFF;
             }
         }
@@ -1237,7 +1325,8 @@ static void app_main(void)
                     if (xy_rec && !playing) play_req = 1;
                     say(xy_rec ? "REC MOTION" : "MOTION KEPT");
                 }
-            } else if (section == SEC_RMX) { now_held = (uint8_t)!now_held; say(now_held ? "REMIX NOW" : "REMIX AS SET"); }
+            } else if (section == SEC_RMX && page[SEC_RMX] % NPG_RMX == PG_SQUEEZE) squeeze_press();
+            else if (section == SEC_RMX) { now_held = (uint8_t)!now_held; say(now_held ? "REMIX NOW" : "REMIX AS SET"); }
         }
         if (b & (1u << BTN_SAVE)) {
             char s[24];
@@ -1315,7 +1404,7 @@ static void app_main(void)
                     if (playing && (uint32_t)s == ph && (sel_lane >= NMAIN || edit_pat == cur_pat)) on = !on;
                 } else if (black_lane(k) >= 0) { on = black_lane(k) == (int8_t)sel_lane; glow = 1; }
                 else if (black_pat(k) >= 0) { on = black_pat(k) == (int8_t)edit_pat; glow = black_pat(k) == (int8_t)cur_pat; }
-                else if (k == BK_NOW) on = now_held || (playing && ui_remix);
+                else if (k == BK_NOW) on = qz_st >= QZ_BUILD ? !(qz_step & 2u) : now_held || qz_st || (playing && ui_remix);
                 fm1_led_key(KEY_LED(k), on);
                 fm1_led_key_glow(KEY_LED(k), glow);
             }
@@ -1333,7 +1422,8 @@ static void app_main(void)
 
         /* ---- the screen: what changed */
         idle_ok = 1;
-        if ((k = grid_sig() * 31u + page_sig() * 7u + head_sig()) != gs) { gs = k; draw_screen(); }
+        if (qz_shown != qz_drops) { qz_shown = qz_drops; qz_t0 = fm1_ms ? fm1_ms : 1u; }
+        if ((k = grid_sig() * 31u + page_sig() * 7u + head_sig() + qz_sig() * 65599u) != gs) { gs = k; draw_screen(); }
         idle_ok = 0;
 
         /* ---- the settings (slot, MIDI) 2 s after a change, when stopped */

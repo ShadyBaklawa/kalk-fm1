@@ -9,6 +9,9 @@
  *                    SHIFT moves where the variation starts
  *   RMX LFO          (RMX2) an LFO on the main lanes' play position: up to 15 steps ahead or behind, synced (1/4 bar ..
  *                    8 bars), SINE TRI SAW UP SAW DN SQUARE, RANDOM (a new jump each step) or DRUNK (a step at a time)
+ *   SQUEEZE          (SEL + NOW) from the next bar, BARS bars: a snare roll that doubles, 1/4 to 1/32 (kalk_squeeze.c:
+ *                    the high pass and the noise that climb with it), the last beat silent, then the drop on the one.
+ *                    The patterns are never changed; a pattern picked meanwhile waits for the drop
  */
 
 #define Q24 (1u << 24)
@@ -29,6 +32,34 @@ static struct {
     uint32_t pend_at;
     uint8_t chain_pos, remix_on, started;
 } S;
+
+/* ---- SQUEEZE */
+enum { QZ_OFF, QZ_ARMED, QZ_BUILD, QZ_GAP };
+static volatile uint8_t qz_req;                 /* the main loop: start it, or let it go */
+static volatile uint8_t qz_st, qz_drops;        /* where it is; the drops so far (the sound and the screen watch it) */
+static volatile uint8_t qz_step, qz_total;      /* the step it is on, of how many (at most 8 bars of 16) */
+static struct { uint8_t bar, bars, last; } QZ;
+/* the silence before the drop: a beat; a build under 2 bars gives an eighth of itself */
+static uint32_t qz_gap(void) { return !P.qz[QZ_DROP] ? 0u : qz_total >= 32u ? 4u : qz_total / 8u; }
+static void qz_begin(void)
+{
+    QZ.bar = 0; QZ.last = 255;
+    QZ.bars = (uint8_t)(1u << ((P.qz[QZ_BARS] - 1u) & 3u));   /* (kept: the knob is for the next one) */
+    qz_st = QZ_BUILD;
+}
+static void qz_place(void)                      /* the step now; the gap when it comes */
+{
+    uint32_t len = P.len ? P.len : 16u, st = QZ.bar * len + S.pos;
+    if (qz_st < QZ_BUILD) return;
+    qz_total = (uint8_t)(QZ.bars * len);
+    qz_step = (uint8_t)st;
+    qz_st = st >= qz_total - qz_gap() ? QZ_GAP : QZ_BUILD;
+}
+static int32_t qz_progress(void)                /* the build, Q15: 0 .. 1 at the gap */
+{
+    uint32_t at = (uint32_t)qz_step * 256u + (S.frac >> 16), all = (qz_total - qz_gap()) * 256u;
+    return !all || at >= all ? 32767 : (int32_t)(at * 32767u / all);   /* (at < 2^15) */
+}
 
 /* ---- the 127 remix variations: a source position for each of 16 positions (-1: a rest) */
 static int8_t RMX[128][16];
@@ -129,13 +160,27 @@ static int32_t rmx_lfo(void)
     return clampi(v, -(int32_t)depth, (int32_t)depth);
 }
 
+static void qz_roll(void)                       /* the roll: 1/4 1/8 1/16 1/32, a quarter of the build each; up an octave */
+{
+    uint32_t hs = qz_step * 2u + (S.frac >> 23), q, pr;
+    if (hs == QZ.last) return;
+    QZ.last = (uint8_t)hs;
+    q = hs * 2u / qz_total;
+    if (hs % (8u >> (q > 3u ? 3u : q)) || !lane_live(L_SNARE)) return;
+    pr = (uint32_t)qz_progress();
+    voice_trigger(V_SNARE, 1, (int32_t)(pr * 12u >> 15), (int32_t)((9000u + (pr * 23700u >> 15)) * P.qz[QZ_ROLL] / 127u));
+    hit_out(38);
+}
+
 static void fire_main(void)
 {
     uint32_t l, len = P.len ? P.len : 16u, pos = S.pos, pat = cur_pat & 3u;
     int remixing = P.remix && (S.remix_on || now_held);
     int32_t off = rmx_lfo();
+    if (qz_st == QZ_GAP) return;
     for (l = 0; l < NMAIN; l++) {
         uint32_t src = pos, st;
+        if (l == L_SNARE && qz_st == QZ_BUILD && P.qz[QZ_ROLL]) continue;   /* (the roll has the snare) */
         if (remixing && (P.rlanes >> l & 1u)) {
             int32_t m = RMX[P.remix & 127u][(pos + P.rshift) & 15u];
             if (m < 0) continue;
@@ -153,24 +198,26 @@ static void fire_sec(uint32_t k)                /* k: 0 tie, 1 pod, 2 mod */
     uint32_t st = P.sec[k][S.spos[k]];
     int32_t val = P.val[k][S.spos[k]];
     if (k == 2u) { mod_now = (int8_t)((st & ST_ON) ? clampi(val, 0, 15) : 0); return; }
-    if ((st & ST_ON) && lane_live(L_TIE + k))
+    if ((st & ST_ON) && lane_live(L_TIE + k) && qz_st != QZ_GAP)
         play_lane(L_TIE + k, st, val);
 }
 
 static void new_bar(void)
 {
-    uint32_t n, k;
+    uint32_t n, k, drop = 0;
     ui_bar++;
+    if (qz_st == QZ_ARMED) qz_begin();
+    else if (qz_st >= QZ_BUILD && ++QZ.bar >= QZ.bars) { qz_st = QZ_OFF; qz_drops++; drop = P.qz[QZ_DROP]; }
     if (P.chain_len >= 2u) {
         S.chain_pos = (uint8_t)((S.chain_pos + 1u) % P.chain_len);
         cur_pat = P.chain[S.chain_pos] & 3u;
-    } else if (next_pat < NPAT) {
+    } else if (next_pat < NPAT && qz_st < QZ_BUILD) {   /* (picked during a SQUEEZE: it waits for the drop) */
         cur_pat = next_pat;
         next_pat = 0xFF;
     }
     ui_chain = S.chain_pos;
     n = P.rfreq == 1u ? 8u : P.rfreq == 2u ? 4u : P.rfreq == 3u ? 2u : 1u;
-    S.remix_on = (uint8_t)(P.rfreq && ui_bar % n == n - 1u);
+    S.remix_on = (uint8_t)(P.rfreq && ui_bar % n == n - 1u && !drop);   /* (the drop's bar as written: its kick on the one) */
     ui_remix = S.remix_on;
     for (k = 0; k < NSEC; k++)                  /* the stretched lanes start with the bar */
         if (P.stretch >> k & 1u) { S.sfrac[k] = 0; S.spos[k] = 0; S.spend[k] = 1; }
@@ -185,6 +232,7 @@ static void seq_start(void)
     else if (next_pat < NPAT) { cur_pat = next_pat; next_pat = 0xFF; }
     ui_bar = 0;
     gstep = 0;
+    qz_st = QZ_OFF;
     S.remix_on = (uint8_t)(P.rfreq == 4u);
     r2_walk = 0;
     playing = 1;
@@ -200,8 +248,15 @@ static void seq_tick(uint32_t frames)
         play_lane(t & 15u, t >> 4 & 15u, (int32_t)(t >> 8 & 0x7Fu) - 64);
     }
     if (play_req) { play_req = 0; seq_start(); }
-    if (stop_req) { stop_req = 0; playing = 0; }
-    if (!playing) return;
+    if (stop_req) { stop_req = 0; playing = 0; qz_st = QZ_OFF; }
+    if (!playing) { qz_req = 0; return; }
+    if (qz_req) {                               /* SEL + NOW: from the next bar (at a bar's very start: this one) */
+        qz_req = 0;
+        if (qz_st) qz_st = QZ_OFF;
+        else if (!S.pos && !S.frac && S.pend) qz_begin();
+        else qz_st = QZ_ARMED;
+    }
+    qz_place();
     inc = tempo_inc * frames;
     if (P.half) inc >>= 1;
     if (ext_lock) {                             /* 6 clocks a 16th (12 at half tempo) */
@@ -224,6 +279,7 @@ static void seq_tick(uint32_t frames)
         uint32_t kk = 2u - k;                   /* mod, pod, tie */
         if ((P.stretch >> kk & 1u) && S.spend[kk]) { S.spend[kk] = 0; fire_sec(kk); }
     }
+    if (qz_st == QZ_BUILD && P.qz[QZ_ROLL]) qz_roll();
 
     S.frac += inc;
     for (k = 0; k < NSEC; k++)

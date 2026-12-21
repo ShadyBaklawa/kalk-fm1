@@ -35,7 +35,7 @@ sit on the panel: each one's name, value and a bar. Along the top the slot, wher
 > official firmware is always one install away (below).
 >
 > **Coming in 0.9** (on `main`, not released or tested on an FM-1 yet): the [SEND page](#the-send-page-coming-in-09)
-> and **SEL + FX** (every effect off). They're marked *0.9* below. See [CHANGELOG.md](CHANGELOG.md).
+> **SEL + FX** (every effect off) and [SQUEEZE](#squeeze-coming-in-09) (a build and a drop in one press). They're marked *0.9* below. See [CHANGELOG.md](CHANGELOG.md).
 
 <p align="center"><img src="docs/signal-flow.png" alt="Signal flow: five voices (KICK, SNARE, HAT, TIE, POD), each WAV, envelope, filter, gain and pan (and, coming in 0.9, a SEND page) into the stereo mix; then PULP, the gate lane before the effects, TORSION, XFX, FILTER with FOLLOW, EQ, the delay, the reverb, OUT and the gate lane after the effects, to headphones and USB audio" width="900"></p>
 
@@ -87,9 +87,9 @@ installer, or M-VAVE's official V15: the [FM-1 Firmware Hub](https://thefirmware
 | **TIE / POD / MOD step** | hold it and turn **K1** (it shows NOTE / VAL): its value (TIE, POD: -12..+12 semitones; MOD: 1..15) |
 | **lane key** | choose the lane (stopped: you hear it); you stay on the page you're on. **OCT- / OCT+**: previous / next lane |
 | **A B C D** | the pattern: playing, it changes at the end of the bar. Hold one and press another: copy |
-| **NOW** (F#5) | the remix, while held |
+| **NOW** (F#5) | the remix, while held. **SEL + NOW** (*0.9*): [SQUEEZE](#squeeze-coming-in-09), a build and a drop; again: let it go |
 | **PLAY** | start / stop. With MIDI clock (GLOBAL > SYNC MIDI): START / STOP from the clock, KALK follows its tempo and phase |
-| **REC** | XFX pages: record your K2 / K3 moves (X / Y) over 4 bars; XFX MOTION > PLAY plays them back. SEL + REC: forget it. Holding a lane key: clear that lane. REMIX page: NOW on / off |
+| **REC** | XFX pages: record your K2 / K3 moves (X / Y) over 4 bars; XFX MOTION > PLAY plays them back. SEL + REC: forget it. Holding a lane key: clear that lane. REMIX page: NOW on / off; its SQUEEZE page: SQUEEZE |
 | **HOME** | the selected lane's SOUND page. **SEL + HOME**: a random kit (see below); **SEL + GLO**: swap back to the kit before |
 | **EDIT** | the selected lane's pages: SOUND, FILTER, SHAPE, MOD, EXTRA, SEND (*0.9*), LANE (again: next; SEL + EDIT: back) |
 | **FX** | the effects. Again: the next group (XFX, TORSION, FILTER, DELAY, REVERB, PULP, MASTER). **SEL + FX** (*0.9*): every effect off (each one's amount to 0, XFX motion off; the pattern, FILTER, EQ and OUT stay). Again, while they're all still off: back as they were |
@@ -197,6 +197,22 @@ off, so it sounds as it did.
   are its steps and the inner ring shows them in red. GATE: OFF, PRE FX (the echoes and the reverb ring on through the
   cuts) or POST FX (hard cuts); RATE 1/8, 1/16 or 1/32 (the 16 steps then run twice a bar: stutters); DEPTH (how much
   it cuts); SMOOTH (the edge: 0 clicks, higher is softer).
+
+### SQUEEZE (coming in 0.9)
+
+**SEL + NOW** while it plays: from the next bar the lime gets squeezed. The snare rolls, 1/4 then 1/8, 1/16, 1/32, louder
+and higher; a high pass and a swell of noise climb and take the low end away; the last beat is silent; then everything
+drops back on the one, with a sub boom and a crash. The slice goes flat, its core counts the beats down, and the juice
+flies on the drop.
+
+- **SEL + NOW again** (before the drop): let go. The beat is straight back, no drop. From stopped, SEL + NOW starts with the
+  build.
+- **Pick a pattern while it builds** and it waits for the drop (with the chain off).
+- Your patterns are never changed. Mute the snare and it doesn't roll; the remix keeps off the drop's bar (unless you hold
+  NOW).
+- Its page is the last of REMIX (ARP a fourth time); REC there does the same as SEL + NOW. BARS: 1, 2, 4 or 8. ROLL: the
+  snare roll (0: the pattern's own snare plays on). RISE: how far the high pass climbs, how much noise. DROP: the boom and
+  the crash; 0: no silence and no impact, it just comes back.
 
 ## The effects
 
