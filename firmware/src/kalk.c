@@ -660,6 +660,54 @@ static void anim_grid(void)
     }
 }
 
+/* the slice's core: a drummer at his kit (our own drawing, after the spirit of LIME.lite's panel). Playing, he hits
+ * what the pattern plays on this 16th: the kick drum lights, the left stick comes down on the snare, the right on the
+ * hat (an open hat opens its cymbals); stopped, the sticks are up */
+static void cv_circle(int32_t cx, int32_t cy, int32_t r, uint16_t c, int fill)
+{
+    int32_t x, y;
+    for (y = -r; y <= r; y++)
+        for (x = -r; x <= r; x++) {
+            int32_t d = x * x + y * y;
+            if (d <= r * r + r && (fill || d >= r * r - r)) cv_pset(cx + x, cy + y, c);
+        }
+}
+static void draw_drummer(int32_t ox, int32_t oy)
+{
+    uint32_t kick = 0, snare = 0, hat = 0, open = 0;
+    uint16_t body = RGB(225, 235, 200), kit = RGB(120, 150, 70), hit = C_LIME;
+    if (playing) {
+        uint32_t s = (P.start + ui_pos) & 15u;
+        kick = lane_live(L_KICK) && (P.main[cur_pat][L_KICK][s] & ST_ON);
+        snare = lane_live(L_SNARE) && (P.main[cur_pat][L_SNARE][s] & ST_ON);
+        hat = lane_live(L_HAT) && (P.main[cur_pat][L_HAT][s] & ST_ON);
+        open = hat && (P.main[cur_pat][L_HAT][s] & ST_OPEN);
+    }
+    /* the hat (right): its stand, two cymbals (apart when open, lit when struck) */
+    cv_line(ox + 13, oy - 8, ox + 13, oy + 9, kit);
+    cv_line(ox + 9, oy - 9 - (int32_t)open * 2, ox + 17, oy - 9 - (int32_t)open * 2, hat ? hit : kit);
+    cv_line(ox + 9, oy - 8, ox + 17, oy - 8, hat ? hit : kit);
+    /* the snare (left): its head, its shell, two legs */
+    cv_line(ox - 14, oy - 2, ox - 5, oy - 2, snare ? hit : kit);
+    cv_line(ox - 14, oy - 1, ox - 5, oy - 1, kit);
+    cv_line(ox - 12, oy, ox - 14, oy + 9, kit);
+    cv_line(ox - 7, oy, ox - 5, oy + 9, kit);
+    /* the drummer: head (a nod on the kick), body, arms */
+    cv_circle(ox, oy - 19 + (int32_t)kick, 4, body, 0);
+    cv_pset(ox - 2, oy - 24 + (int32_t)kick, body); cv_pset(ox + 1, oy - 25 + (int32_t)kick, body);   /* (hair) */
+    cv_line(ox, oy - 15 + (int32_t)kick, ox - 1, oy - 4, body);
+    cv_line(ox - 1, oy - 13, ox - 7, oy - 9, body);   /* left arm, to the snare */
+    if (snare) { cv_line(ox - 7, oy - 9, ox - 8, oy - 5, body); cv_line(ox - 8, oy - 5, ox - 12, oy - 3, hit); }
+    else { cv_line(ox - 7, oy - 9, ox - 9, oy - 12, body); cv_line(ox - 9, oy - 12, ox - 12, oy - 18, kit); }
+    cv_line(ox + 1, oy - 13, ox + 6, oy - 10, body);  /* right arm, to the hat */
+    if (hat) { cv_line(ox + 6, oy - 10, ox + 8, oy - 12, body); cv_line(ox + 8, oy - 12, ox + 12, oy - 10 - (int32_t)open * 2, hit); }
+    else { cv_line(ox + 6, oy - 10, ox + 8, oy - 14, body); cv_line(ox + 8, oy - 14, ox + 11, oy - 20, kit); }
+    /* the kick drum, in front of him: lit when it plays */
+    cv_circle(ox + 1, oy + 3, 7, kick ? hit : RGB(40, 52, 20), 1);
+    cv_circle(ox + 1, oy + 3, 7, kick ? C_WHITE : body, 0);
+    cv_circle(ox + 1, oy + 3, 2, kick ? C_WHITE : kit, 0);
+}
+
 static void draw_screen(void)
 {
     static uint16_t cell[NLANE][NSTEP];         /* swapped RGB565 */
@@ -794,12 +842,18 @@ static void draw_screen(void)
                 else if (edit_pat != cur_pat && playing) { *d++ = '/'; *d++ = (char)('A' + edit_pat); }
                 *d = 0;
             }
-            if (!anim_edit()) cv_text(120 - text_w(&FONT_L, a) / 2, (int32_t)SCR_CY - 21, &FONT_L, a, held_step >= 0 && sel_lane >= L_TIE ? LANE_COL[sel_lane] : C_LIME);
-            if (P.chain_len >= 2u && !(held_step >= 0) && !anim_edit()) {
-                d = put_u(b, ui_chain + 1u);
-                d = put_s(d, "/");
-                put_u(d, P.chain_len);
-                cv_text(120 - text_w(&FONT_S, b) / 2, (int32_t)SCR_CY + 9, &FONT_S, b, RGB(140, 170, 80));
+            if (anim_edit()) ;
+            else if (held_step >= 0 && sel_lane >= L_TIE)   /* a held step's value: big, as before */
+                cv_text(120 - text_w(&FONT_L, a) / 2, (int32_t)SCR_CY - 21, &FONT_L, a, LANE_COL[sel_lane]);
+            else {                              /* the drummer, the pattern (and the chain) under him */
+                draw_drummer(120, (int32_t)SCR_CY);
+                if (P.chain_len >= 2u) {
+                    d = put_s(d, " ");
+                    d = put_u(d, ui_chain + 1u);
+                    d = put_s(d, "/");
+                    put_u(d, P.chain_len);
+                }
+                cv_text(120 - text_w(&FONT_S, a) / 2, (int32_t)SCR_CY + 11, &FONT_S, a, C_LIME);
             }
         }
         /* the top, between: where we are (section, page, its number), or a message */
